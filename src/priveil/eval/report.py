@@ -129,7 +129,7 @@ def _tile(label: str, value: str, hint: str, tone: str = "") -> str:
 def _tiles(report: dict) -> str:
     s = report.get("summary", {})
     tiles = []
-    surv = s.get("canary_survival_overall")
+    surv = s.get("canary_survival")
     tiles.append(
         _tile(
             "Canary survival",
@@ -148,7 +148,7 @@ def _tiles(report: dict) -> str:
                 _tone(leak, good=0.0, warn=0.05, higher_is_better=False),
             )
         )
-        rec = s.get("recall_overall")
+        rec = s.get("recall")
         tiles.append(
             _tile(
                 "Detection recall",

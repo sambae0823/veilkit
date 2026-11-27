@@ -68,25 +68,28 @@ def test_run_eval_summary_and_sections():
     assert s["records"] == 20 and s["labeled_records"] == 20
     assert s["canaries_inserted"] == 20
     for kind in CANARY_KINDS:
-        assert f"canary_survival.{kind}" in s
+        assert f"canary_survival_{kind}" in s
     # the fake detects structured canaries and dictionary names, not rare names/codenames
     for kind in ("EMAIL", "PHONE", "SSN", "CREDIT_CARD", "IP_ADDRESS", "API_KEY", "URL"):
-        assert s[f"canary_survival.{kind}"] == 0.0, kind
-    assert s["canary_survival.PERSON_COMMON"] == 0.0
-    assert s["canary_survival.PERSON_RARE"] == 1.0
-    assert s["canary_partial_survival.PERSON_RARE"] == 1.0
-    assert s["canary_survival.CODENAME"] == 1.0
-    assert s["canary_survival_overall"] == 0.0
+        assert s[f"canary_survival_{kind}"] == 0.0, kind
+    assert s["canary_survival_PERSON_COMMON"] == 0.0
+    assert s["canary_survival_PERSON_RARE"] == 1.0
+    assert s["canary_partial_survival_PERSON_RARE"] == 1.0
+    assert s["canary_survival_CODENAME"] == 1.0
+    assert s["canary_survival"] == 0.0
     assert report["canaries"]["per_kind"]["CODENAME"]["expected_limitation"] is True
 
     # labeled metrics
-    assert s["recall.EMAIL"] == 1.0 and s["leak_rate.EMAIL"] == 0.0
-    assert s["leak_rate.SSN"] == 0.0 and s["leak_rate.API_KEY"] == 0.0
-    assert s["recall.DATE"] == 0.0 and s["leak_rate.DATE"] == 1.0  # fake keeps dates
+    assert s["recall_EMAIL"] == 1.0 and s["leak_rate_EMAIL"] == 0.0
+    assert s["leak_rate_SSN"] == 0.0 and s["leak_rate_API_KEY"] == 0.0
+    assert s["recall_DATE"] == 0.0 and s["leak_rate_DATE"] == 1.0  # fake keeps dates
     assert report["labeled"]["per_type"]["DATE"]["kept_by_level"] is True
     # "Quorline Talvorre" is not in the dictionary: 4 of 12 PERSON values leak
-    assert s["leak_rate.PERSON"] == pytest.approx(4 / 12, abs=1e-6)
+    assert s["leak_rate_PERSON"] == pytest.approx(4 / 12, abs=1e-6)
     assert s["leak_rate_structured"] == 0.0
+    # overall leak rate leaves out DATE, which L1 keeps on purpose: 4 of 32 values
+    assert s["leak_rate"] == pytest.approx(4 / 32, abs=1e-6)
+    assert s["recall"] == pytest.approx(28 / 40, abs=1e-6)  # rare names and dates missed
     assert s["false_positive_spans"] == 0 and s["false_positive_rate"] == 0.0
 
     # utility
@@ -96,8 +99,8 @@ def test_run_eval_summary_and_sections():
     assert s["length_ratio"] > 0
 
     assert all(isinstance(v, (int, float)) for v in s.values())
-    assert check_fail_if(s, ["leak_rate.EMAIL>0", "consistency<1"]) == []
-    assert check_fail_if(s, ["leak_rate.PERSON>0.1"]) != []
+    assert check_fail_if(s, ["leak_rate_EMAIL>0", "consistency<1"]) == []
+    assert check_fail_if(s, ["leak_rate_PERSON>0.1"]) != []
 
 
 def test_run_eval_two_passes_and_settings_passed_through():
@@ -140,7 +143,7 @@ def test_codename_canaries_avoid_gazetteer_terms():
         t for inst in FakeAnonymizer.instances[1:] for t in getattr(inst, "seen", [])
     )
     assert codename.lower() not in canary_text.lower()
-    assert first["summary"]["canary_survival.CODENAME"] == 1.0
+    assert first["summary"]["canary_survival_CODENAME"] == 1.0
 
 
 def test_report_never_contains_original_text_by_default(tmp_path):
@@ -206,10 +209,10 @@ def test_cli_eval_writes_reports_and_applies_fail_if(tmp_path, monkeypatch, caps
     )
     out = tmp_path / "rep"
     code = main(["eval", str(src), "--level", "1", "--out", str(out),
-                 "--fail-if", "leak_rate.EMAIL>0"])
+                 "--fail-if", "leak_rate_EMAIL>0"])
     assert code == 0
     assert (out / "report.json").exists() and (out / "report.html").exists()
 
-    code = main(["eval", str(src), "--out", str(out), "--fail-if", "leak_rate.PERSON>0"])
+    code = main(["eval", str(src), "--out", str(out), "--fail-if", "leak_rate_PERSON>0"])
     assert code == 1
     assert "fail-if violated" in capsys.readouterr().err

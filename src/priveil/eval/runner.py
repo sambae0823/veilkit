@@ -17,20 +17,21 @@ Counts
     ``records``, ``labeled_records``, ``canaries_inserted``, ``detected_spans``
     (spans detected by the clean pass across all records).
 Canaries (rates in ``[0, 1]``, lower is better)
-    ``canary_survival.<KIND>`` for KIND in EMAIL, PHONE, SSN, CREDIT_CARD,
+    ``canary_survival_<KIND>`` for KIND in EMAIL, PHONE, SSN, CREDIT_CARD,
     IP_ADDRESS, API_KEY, URL, PERSON_COMMON, PERSON_RARE, CODENAME: share of
     canaries found verbatim (case-insensitive; PHONE/SSN/CREDIT_CARD also
     digits-only) in the output.
-    ``canary_partial_survival.<KIND>`` for PERSON_COMMON and PERSON_RARE: share
+    ``canary_partial_survival_<KIND>`` for PERSON_COMMON and PERSON_RARE: share
     where any name token of >= 3 chars survived as a whole word.
-    ``canary_survival_overall``: survival over every kind that is not an
-    expected limitation (PERSON_RARE and CODENAME are excluded).
+    ``canary_survival``: survival over every kind that is not an expected
+    limitation (PERSON_RARE and CODENAME are excluded).
 Labeled (only when records carry ``entities``)
-    ``recall.<TYPE>`` and ``recall_overall``: share of gold entities overlapped
-    by a detected span (higher is better).
-    ``leak_rate.<TYPE>``: share of gold values still verbatim in the output.
-    ``leak_rate_overall`` (all types) and ``leak_rate_structured`` (EMAIL,
-    PHONE, SSN, CREDIT_CARD, IP_ADDRESS, URL, API_KEY, HANDLE, NUMBER_ID).
+    ``recall_<TYPE>`` and ``recall`` (all types): share of gold entities
+    overlapped by a detected span (higher is better).
+    ``leak_rate_<TYPE>``: share of gold values still verbatim in the output.
+    ``leak_rate``: the same over every type the level does not keep on purpose
+    (L1 keeps DATE and MONEY), and ``leak_rate_structured`` over EMAIL, PHONE,
+    SSN, CREDIT_CARD, IP_ADDRESS, URL, API_KEY, HANDLE and NUMBER_ID.
     ``false_positive_spans``: detected spans overlapping no gold entity, and
     ``false_positive_rate``: that count divided by the detected spans in
     labeled records (over-redaction).
@@ -300,28 +301,28 @@ def _summary(*, records, labeled, canary_rows, planted, detected, utility) -> di
     for kind, row in canary_rows.items():
         if not row["inserted"]:
             continue
-        summary[f"canary_survival.{kind}"] = row["survival_rate"]
+        summary[f"canary_survival_{kind}"] = row["survival_rate"]
         if "partial_survival_rate" in row:
-            summary[f"canary_partial_survival.{kind}"] = row["partial_survival_rate"]
+            summary[f"canary_partial_survival_{kind}"] = row["partial_survival_rate"]
         if not row["expected_limitation"]:
             core_inserted += row["inserted"]
             core_survived += row["survived"]
     if core_inserted:
-        summary["canary_survival_overall"] = _rate(core_survived, core_inserted)
+        summary["canary_survival"] = _rate(core_survived, core_inserted)
 
     if labeled:
         per_type = labeled["per_type"]
         gold_total = sum(r["gold"] for r in per_type.values())
         for t, row in per_type.items():
-            summary[f"recall.{t}"] = row["recall"]
+            summary[f"recall_{t}"] = row["recall"]
         for t, row in per_type.items():
-            summary[f"leak_rate.{t}"] = row["leak_rate"]
+            summary[f"leak_rate_{t}"] = row["leak_rate"]
         if gold_total:
-            summary["recall_overall"] = _rate(
-                sum(r["detected"] for r in per_type.values()), gold_total
-            )
-            summary["leak_rate_overall"] = _rate(
-                sum(r["leaked"] for r in per_type.values()), gold_total
+            summary["recall"] = _rate(sum(r["detected"] for r in per_type.values()), gold_total)
+        unkept = [r for r in per_type.values() if not r["kept_by_level"]]
+        if sum(r["gold"] for r in unkept):
+            summary["leak_rate"] = _rate(
+                sum(r["leaked"] for r in unkept), sum(r["gold"] for r in unkept)
             )
         structured = {str(t) for t in STRUCTURED_TYPES}
         s_gold = sum(r["gold"] for t, r in per_type.items() if t in structured)

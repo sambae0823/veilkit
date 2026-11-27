@@ -1,6 +1,6 @@
 """``--fail-if "metric>value"`` parsing and checking (owner: eval).
 
-An expression is ``<metric><op><number>``, e.g. ``leak_rate.EMAIL>0`` or
+An expression is ``<metric><op><number>``, e.g. ``leak_rate_EMAIL>0`` or
 ``consistency < 1``. Whitespace around the parts is ignored. Metric names are
 the keys of ``report["summary"]`` (see :mod:`priveil.eval.runner`). The check
 *fails* when the comparison holds.
@@ -34,7 +34,7 @@ def parse_fail_if(expr: str) -> tuple[str, str, float]:
     if not match:
         raise ValueError(
             f"invalid --fail-if expression {expr!r}: expected METRIC OP NUMBER "
-            f"with OP one of {' '.join(OPERATORS)} (e.g. 'leak_rate.EMAIL>0')"
+            f"with OP one of {' '.join(OPERATORS)} (e.g. 'leak_rate_EMAIL>0')"
         )
     metric, op, raw = match.groups()
     try:
