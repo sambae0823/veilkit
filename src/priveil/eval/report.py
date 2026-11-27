@@ -1,22 +1,376 @@
 """Privacy report writer (owner: eval).
 
-``report.html`` is a single self-contained file (no external assets) with
-summary tiles, per-type tables with bars, a canary table and a "What this does
-NOT guarantee" box, and works in light and dark mode. Reports say "measured",
-never "guaranteed", and never include original text unless examples were
-explicitly requested.
+``report.html`` is a single self-contained file (no external assets, no
+scripts, no network) with summary tiles, per-type tables with bars, a canary
+table and a "What this does NOT guarantee" box, and works in light and dark
+mode. Reports say "measured", never "guaranteed", and never include original
+text unless examples were explicitly requested.
 """
 
 from __future__ import annotations
 
+import json
+from html import escape
 from pathlib import Path
+
+from priveil.eval.runner import EXAMPLES_WARNING, NOT_GUARANTEED
+
+_CSS = """
+:root{
+  --bg:#f6f7f9;--card:#ffffff;--ink:#16181d;--muted:#5c6370;--line:#e3e6eb;
+  --track:#eceef2;--good:#1f8a5b;--good-bg:#e5f5ec;--warn:#b26a00;--warn-bg:#fff3dc;
+  --bad:#c2352b;--bad-bg:#fde8e6;--info:#3559c7;--info-bg:#e8eefc;--accent:#3559c7;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0f1115;--card:#171a21;--ink:#e7e9ee;--muted:#9aa3b2;--line:#2a2f3a;
+    --track:#252a34;--good:#4cc38a;--good-bg:#11291e;--warn:#f0b450;--warn-bg:#2d2310;
+    --bad:#ff6b5e;--bad-bg:#331614;--info:#8aa8ff;--info-bg:#18213a;--accent:#8aa8ff;
+  }
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,
+  sans-serif}
+main{max-width:1040px;margin:0 auto;padding:32px 16px 48px}
+header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;
+  margin-bottom:24px}
+h1{font-size:26px;line-height:1.2;margin:0 0 4px;letter-spacing:-.01em}
+h2{font-size:17px;margin:0 0 4px}
+.sub{color:var(--muted);margin:0}
+.badge{display:inline-block;font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;
+  background:var(--info-bg);color:var(--info);white-space:nowrap}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;
+  margin-bottom:24px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;
+  border-top:3px solid var(--line)}
+.tile .label{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.tile .value{font-size:28px;font-weight:700;font-variant-numeric:tabular-nums;margin:2px 0}
+.tile .hint{font-size:12px;color:var(--muted)}
+.tile.good{border-top-color:var(--good)}.tile.good .value{color:var(--good)}
+.tile.warn{border-top-color:var(--warn)}.tile.warn .value{color:var(--warn)}
+.tile.bad{border-top-color:var(--bad)}.tile.bad .value{color:var(--bad)}
+section.card{background:var(--card);border:1px solid var(--line);border-radius:12px;
+  padding:18px 20px;margin-bottom:20px}
+section.card > p.sub{margin-bottom:12px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:600}
+td.num,th.num{text-align:right}
+tr:last-child td{border-bottom:0}
+code{font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.barcell{min-width:160px}
+.bar{display:flex;align-items:center;gap:8px}
+.track{flex:1;height:8px;border-radius:4px;background:var(--track);overflow:hidden;min-width:60px}
+.fill{display:block;height:100%;border-radius:4px}
+.fill.good{background:var(--good)}.fill.warn{background:var(--warn)}.fill.bad{background:var(--bad)}
+.fill.info{background:var(--info)}
+.pct{min-width:52px;text-align:right;font-size:13px}
+.pill{display:inline-block;font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;
+  white-space:nowrap}
+.pill.limit{background:var(--warn-bg);color:var(--warn)}
+.pill.kept{background:var(--info-bg);color:var(--info)}
+.pill.ok{background:var(--good-bg);color:var(--good)}
+.pill.leak{background:var(--bad-bg);color:var(--bad)}
+.alert{border-radius:12px;padding:14px 18px;margin-bottom:20px;border:1px solid}
+.alert.danger{background:var(--bad-bg);border-color:var(--bad);color:var(--ink)}
+.alert.danger strong{color:var(--bad)}
+.guarantee{background:var(--warn-bg);border:1px solid var(--warn);border-radius:12px;
+  padding:16px 20px;margin-bottom:20px}
+.guarantee h2{color:var(--warn)}
+.guarantee ul{margin:8px 0 0;padding-left:20px}
+.guarantee li{margin:4px 0}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px}
+dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0}
+dt{color:var(--muted)}dd{margin:0;font-variant-numeric:tabular-nums}
+.ex{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-top:10px}
+.ex pre{white-space:pre-wrap;word-break:break-word;margin:4px 0 0;
+  font:13px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.ex .tag{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+details summary{cursor:pointer;color:var(--accent);font-weight:600}
+footer{color:var(--muted);font-size:12px;text-align:center;margin-top:28px}
+@media (max-width:560px){h1{font-size:22px}.tile .value{font-size:24px}
+  section.card{padding:14px}.barcell{min-width:120px}}
+"""
+
+
+def _pct(value: float | None) -> str:
+    if value is None:
+        return "—"
+    return f"{value * 100:.1f}%"
+
+
+def _tone(value: float | None, *, good: float, warn: float, higher_is_better: bool) -> str:
+    """``good``/``warn``/``bad`` for a rate given thresholds (``""`` when unknown)."""
+    if value is None:
+        return ""
+    if higher_is_better:
+        return "good" if value >= good else "warn" if value >= warn else "bad"
+    return "good" if value <= good else "warn" if value <= warn else "bad"
+
+
+def _bar(value: float | None, tone: str) -> str:
+    width = 0.0 if value is None else max(0.0, min(1.0, value)) * 100
+    return (
+        f'<div class="bar"><span class="track"><span class="fill {tone}" '
+        f'style="width:{width:.1f}%"></span></span><span class="pct">{_pct(value)}</span></div>'
+    )
+
+
+def _tile(label: str, value: str, hint: str, tone: str = "") -> str:
+    return (
+        f'<div class="tile {tone}"><div class="label">{escape(label)}</div>'
+        f'<div class="value">{escape(value)}</div><div class="hint">{escape(hint)}</div></div>'
+    )
+
+
+def _tiles(report: dict) -> str:
+    s = report.get("summary", {})
+    tiles = []
+    surv = s.get("canary_survival_overall")
+    tiles.append(
+        _tile(
+            "Canary survival",
+            _pct(surv),
+            "structured + common names",
+            _tone(surv, good=0.0, warn=0.1, higher_is_better=False),
+        )
+    )
+    if report.get("labeled"):
+        leak = s.get("leak_rate_structured")
+        tiles.append(
+            _tile(
+                "Structured leak rate",
+                _pct(leak),
+                "labeled values left verbatim",
+                _tone(leak, good=0.0, warn=0.05, higher_is_better=False),
+            )
+        )
+        rec = s.get("recall_overall")
+        tiles.append(
+            _tile(
+                "Detection recall",
+                _pct(rec),
+                "labeled entities found",
+                _tone(rec, good=0.95, warn=0.8, higher_is_better=True),
+            )
+        )
+        fpr = s.get("false_positive_rate")
+        tiles.append(
+            _tile(
+                "Over-redaction",
+                _pct(fpr),
+                f"{s.get('false_positive_spans', 0)} false-positive spans",
+                _tone(fpr, good=0.05, warn=0.15, higher_is_better=False),
+            )
+        )
+    cons = s.get("consistency")
+    tiles.append(
+        _tile(
+            "Consistency",
+            _pct(cons),
+            "values with one replacement",
+            _tone(cons, good=1.0, warn=0.95, higher_is_better=True),
+        )
+    )
+    tiles.append(_tile("Text retention", _pct(s.get("text_retention")), "token-level similarity"))
+    return f'<div class="tiles">{"".join(tiles)}</div>'
+
+
+def _canary_table(report: dict) -> str:
+    rows = []
+    per_kind = report.get("canaries", {}).get("per_kind", {})
+    for kind, row in per_kind.items():
+        limit = row.get("expected_limitation")
+        rate = row.get("survival_rate")
+        tone = "warn" if limit else _tone(rate, good=0.0, warn=0.1, higher_is_better=False)
+        partial_cell = ""
+        if "partial_survival_rate" in row:
+            partial_cell = _bar(row["partial_survival_rate"], "warn" if limit else "info")
+        if limit:
+            note = '<span class="pill limit">expected limitation</span>'
+        elif not row.get("inserted"):
+            note = '<span class="pill kept">not measured</span>'
+        elif rate == 0:
+            note = '<span class="pill ok">none survived</span>'
+        else:
+            note = '<span class="pill leak">survived</span>'
+        rows.append(
+            f"<tr><td><code>{escape(kind)}</code></td>"
+            f'<td class="num">{row.get("inserted", 0)}</td>'
+            f'<td class="num">{row.get("survived", 0)}</td>'
+            f'<td class="barcell">{_bar(rate, tone)}</td>'
+            f'<td class="barcell">{partial_cell}</td><td>{note}</td></tr>'
+        )
+    total = report.get("summary", {}).get("canaries_inserted", 0)
+    return (
+        '<section class="card"><h2>Canaries</h2>'
+        f'<p class="sub">{total} synthetic secrets were planted into copies of the records, then '
+        "searched for in the output (case-insensitive; phone, SSN and card numbers also "
+        "digits-only). Partial survival counts any name token of 3+ characters left as a word. "
+        "Lower is better.</p>"
+        '<div class="scroll"><table><thead><tr><th>Kind</th><th class="num">Planted</th>'
+        '<th class="num">Survived</th><th>Survival</th><th>Partial</th><th></th></tr></thead>'
+        f"<tbody>{''.join(rows)}</tbody></table></div></section>"
+    )
+
+
+def _labeled_table(report: dict) -> str:
+    labeled = report.get("labeled")
+    if not labeled:
+        return (
+            '<section class="card"><h2>Labeled entities</h2><p class="sub">The input has no gold '
+            "<code>entities</code> labels, so recall, leak rate and over-redaction were not "
+            "measured. Only canary survival applies.</p></section>"
+        )
+    rows = []
+    for etype, row in labeled.get("per_type", {}).items():
+        kept = row.get("kept_by_level")
+        leak = row.get("leak_rate")
+        leak_tone = "info" if kept else _tone(leak, good=0.0, warn=0.05, higher_is_better=False)
+        rec = row.get("recall")
+        rec_tone = _tone(rec, good=0.95, warn=0.8, higher_is_better=True)
+        note = (
+            '<span class="pill kept">kept at this level</span>'
+            if kept
+            else ""
+        )
+        rows.append(
+            f"<tr><td><code>{escape(etype)}</code></td>"
+            f'<td class="num">{row.get("gold", 0)}</td>'
+            f'<td class="barcell">{_bar(rec, rec_tone)}</td>'
+            f'<td class="num">{row.get("leaked", 0)}</td>'
+            f'<td class="barcell">{_bar(leak, leak_tone)}</td><td>{note}</td></tr>'
+        )
+    fp = labeled.get("false_positives", {})
+    fp_types = ", ".join(
+        f"<code>{escape(t)}</code> {n}" for t, n in fp.get("per_type", {}).items()
+    ) or "none"
+    return (
+        '<section class="card"><h2>Labeled entities</h2>'
+        f'<p class="sub">Measured against gold labels in {labeled.get("records", 0)} records. '
+        "Recall: share of labeled entities overlapped by a detection (higher is better). "
+        "Leak rate: share of labeled values still present verbatim in the output (lower is "
+        "better).</p>"
+        '<div class="scroll"><table><thead><tr><th>Type</th><th class="num">Labeled</th>'
+        '<th>Recall</th><th class="num">Leaked</th><th>Leak rate</th><th></th></tr></thead>'
+        f"<tbody>{''.join(rows)}</tbody></table></div>"
+        f'<p class="sub" style="margin-top:12px">Over-redaction: {fp.get("spans", 0)} of '
+        f'{fp.get("detected_spans", 0)} detected spans ({_pct(fp.get("rate"))}) match no label. '
+        f"By type: {fp_types}.</p></section>"
+    )
+
+
+def _utility(report: dict) -> str:
+    u = report.get("utility", {})
+    settings = report.get("settings", {})
+    lr = u.get("length_ratio")
+    return (
+        '<div class="grid2"><section class="card"><h2>Utility</h2>'
+        '<p class="sub">How much of the text survives, and whether replacements are stable.</p><dl>'
+        f"<dt>Text retention</dt><dd>{_pct(u.get('text_retention'))}</dd>"
+        f"<dt>Mean length ratio</dt><dd>{'—' if lr is None else f'{lr:.3f}'}</dd>"
+        f"<dt>Consistency</dt><dd>{_pct(u.get('consistency'))} of "
+        f"{u.get('consistency_values', 0)} values</dd>"
+        f"<dt>Unaligned records</dt><dd>{u.get('consistency_unaligned_records', 0)}</dd>"
+        "</dl></section>"
+        '<section class="card"><h2>Run settings</h2>'
+        '<p class="sub">The salt is never stored.</p><dl>'
+        f"<dt>Level</dt><dd>L{escape(str(report.get('level', '?')))} "
+        f"{escape(str(report.get('level_name', '')))}</dd>"
+        f"<dt>Detector</dt><dd>{escape(str(settings.get('detector', '')))}</dd>"
+        f"<dt>Records</dt><dd>{report.get('summary', {}).get('records', 0)}</dd>"
+        f"<dt>Canaries / record</dt><dd>{escape(str(settings.get('canaries_per_record', '')))}</dd>"
+        f"<dt>Gazetteer</dt><dd>{'yes' if settings.get('gazetteer') else 'no'}</dd>"
+        f"<dt>Salt</dt><dd>{escape(str(settings.get('salt', '')))}</dd>"
+        "</dl></section></div>"
+    )
+
+
+def _guarantee(report: dict) -> str:
+    items = report.get("not_guaranteed") or list(NOT_GUARANTEED)
+    lis = "".join(f"<li>{escape(str(item))}</li>" for item in items)
+    return (
+        '<section class="guarantee"><h2>What this does NOT guarantee</h2>'
+        f"<ul>{lis}</ul></section>"
+    )
+
+
+def _summary_table(report: dict) -> str:
+    rows = "".join(
+        f'<tr><td><code>{escape(k)}</code></td><td class="num">{escape(_num(v))}</td></tr>'
+        for k, v in report.get("summary", {}).items()
+    )
+    return (
+        '<section class="card"><details><summary>All summary metrics '
+        "(names accepted by <code>--fail-if</code>)</summary>"
+        '<div class="scroll" style="margin-top:12px"><table><thead><tr><th>Metric</th>'
+        f'<th class="num">Value</th></tr></thead><tbody>{rows}</tbody></table></div>'
+        "</details></section>"
+    )
+
+
+def _num(value: object) -> str:
+    if isinstance(value, float):
+        return f"{value:.6g}"
+    return str(value)
+
+
+def _examples(report: dict) -> tuple[str, str]:
+    """Return (warning banner, examples section); both empty when not requested."""
+    examples = report.get("examples")
+    if not examples and not report.get("examples_warning"):
+        return "", ""
+    warning = escape(str(report.get("examples_warning") or EXAMPLES_WARNING))
+    banner = f'<div class="alert danger"><strong>Warning:</strong> {warning}</div>'
+    items = "".join(
+        '<div class="ex"><div class="tag">Before</div>'
+        f"<pre>{escape(str(ex.get('before', '')))}</pre>"
+        '<div class="tag" style="margin-top:8px">After</div>'
+        f"<pre>{escape(str(ex.get('after', '')))}</pre></div>"
+        for ex in examples or []
+    )
+    section = (
+        '<section class="card"><h2>Before / after examples</h2>'
+        f'<p class="sub">{warning}</p>{items}</section>'
+    )
+    return banner, section
 
 
 def render_html(report: dict) -> str:
     """Return the self-contained HTML for ``report``."""
-    raise NotImplementedError("implemented by the eval task")
+    level = escape(str(report.get("level", "?")))
+    level_name = escape(str(report.get("level_name", "")))
+    banner, examples = _examples(report)
+    return (
+        "<!doctype html>\n"
+        '<html lang="en"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        '<meta name="color-scheme" content="light dark">'
+        f"<title>Privacy report L{level}</title><style>{_CSS}</style></head><body><main>"
+        "<header><div>"
+        f"<h1>Privacy report · L{level} {level_name}</h1>"
+        f'<p class="sub">priveil {escape(str(report.get("version", "")))} · '
+        f"{report.get('summary', {}).get('records', 0)} records · all numbers are measured "
+        "on this input</p></div>"
+        '<span class="badge">Measured, not guaranteed</span></header>'
+        f"{banner}{_tiles(report)}{_canary_table(report)}{_labeled_table(report)}"
+        f"{_utility(report)}{_guarantee(report)}{examples}{_summary_table(report)}"
+        "<footer>Generated locally by priveil.</footer>"
+        "</main></body></html>\n"
+    )
 
 
 def write_report(report: dict, out_dir: str | Path) -> tuple[Path, Path]:
     """Write ``report.json`` and ``report.html`` into ``out_dir``; return both paths."""
-    raise NotImplementedError("implemented by the eval task")
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    json_path = out / "report.json"
+    html_path = out / "report.html"
+    json_path.write_text(
+        json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    html_path.write_text(render_html(report), encoding="utf-8")
+    return json_path, html_path
