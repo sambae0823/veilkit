@@ -1,0 +1,63 @@
+# Contributing to priveil
+
+Thanks for helping. priveil is small on purpose; these rules keep it honest
+and safe.
+
+## Ground rules
+
+1. **No real personal data, ever.** Not in tests, fixtures, docs, issues or
+   commit messages. Generate data synthetically in code, and use reserved
+   values for anything that looks like an identifier:
+   - emails and URLs under `.example` (RFC 2606)
+   - phone numbers with exchange `555` and line `01xx`
+   - SSNs with area `000`
+   - credit cards with test BIN `4000 00…` (Luhn-valid)
+   - IPs from RFC 5737 (`192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24`)
+2. **Say "measured", not "guaranteed".** Never claim a formal
+   differential-privacy ε for text, and never claim GDPR or HIPAA compliance,
+   in code, docs or reports.
+3. **Local only.** No runtime network calls and no telemetry.
+4. **One runtime dependency (`faker`).** Anything else must be an optional
+   extra (like `priveil[presidio]`) that fails with a clear install hint when
+   missing.
+5. Reports must not contain original text unless the user opts in with
+   `--show-examples`.
+
+## Development setup
+
+Requires Python 3.10 or newer.
+
+```console
+$ python -m venv .venv && . .venv/bin/activate
+$ make install      # pip install -e '.[dev]'
+$ make lint         # ruff check .
+$ make test         # pytest
+$ make demo         # priveil demo --out demo_out
+$ make verify       # lint → test → demo → build; CI runs this on 3.10–3.13
+```
+
+`make verify` must pass before a change is merged. The demo step also checks
+the v0.1 quality gates on the synthetic corpus (see
+[`docs/ACCEPTANCE.md`](docs/ACCEPTANCE.md)).
+
+## Code layout
+
+See [`docs/INTERFACES.md`](docs/INTERFACES.md) for the module contract:
+detectors and replacement (`detectors/`, `replace/`, `anonymizer.py`),
+evaluation and reports (`eval/`), the demo corpus (`demo/`) and the CLI
+(`cli.py`). CLI handlers stay thin and contain no detection, replacement or
+metric logic.
+
+## Pull requests
+
+- Add tests for new behavior: every detector, level and metric has unit
+  tests; CLI behavior is covered in `tests/test_cli.py`.
+- Keep `ruff check .` clean.
+- Add an entry under "Unreleased" in [`CHANGELOG.md`](CHANGELOG.md).
+- For a detector change, run `priveil demo` and mention how the L1 leak rates
+  and canary survival moved.
+
+Security issues: see [SECURITY.md](SECURITY.md) instead of opening an issue.
+
+By contributing you agree that your contribution is licensed under the
+Apache-2.0 license.
