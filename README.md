@@ -2,6 +2,175 @@
 
 > Fake text at a privacy level you choose, with a report that measures how private it really is.
 
-🚧 Pre-release: under construction. The definition of done for v0.1 is in
-[`docs/ACCEPTANCE.md`](docs/ACCEPTANCE.md), and the design notes are in
+🚧 **Pre-release (v0.1, alpha).** Not yet published to PyPI; install from
+source. Interfaces may change before 1.0. The definition of done for v0.1 is
+[`docs/ACCEPTANCE.md`](docs/ACCEPTANCE.md) and the design notes are in
 [`docs/DESIGN.md`](docs/DESIGN.md).
+
+priveil is a local-first Python CLI and library. It turns sensitive text
+(support tickets, chat messages, emails, docs) into fake text at a chosen
+**privacy level**, and every evaluation run comes with a **measured** privacy
+report: how many planted fake secrets survived, how many labeled values
+leaked, and how much of the text was kept. It measures; it does not
+guarantee.
+
+- Runs 100% locally: no network calls, no telemetry.
+- One runtime dependency (`faker`). [Presidio](https://microsoft.github.io/presidio/) is optional.
+- Fakes come from reserved ranges (`.example` domains, `555-01xx` phones,
+  `000-` SSNs, test card BIN `4000 00…`, RFC 5737 IPs), so they are never real.
+
+## 30-second quickstart
+
+```console
+$ git clone <this repo> priveil && cd priveil
+$ python -m venv .venv && . .venv/bin/activate
+$ pip install -e .
+
+$ echo 'Hi, Dana Kim here (dana.kim@globex.example, 555-0142). Refund $1,200 by Nov 24, 2025.' \
+    | priveil run - -o - --level 1 --salt demo
+$ priveil run tickets.jsonl -o tickets.fake.jsonl --level 2      # field "text" by default
+$ priveil eval tickets.jsonl --level 1 --out report/ --fail-if "leak_rate_EMAIL>0"
+$ priveil demo --out demo_out                                    # synthetic corpus + L1–L3 reports
+```
+
+From Python:
+
+```python
+from priveil import Anonymizer, anonymize
+
+anonymize("Mail dana.kim@globex.example", level=3)   # -> "Mail [EMAIL_1]"
+
+anon = Anonymizer(level=1, salt="team-secret").fit(texts)   # corpus-learning pre-pass
+fakes = [anon.anonymize(t) for t in texts]
+```
+
+The exact fake values depend on the salt. Without `--salt`, a random salt is
+used for each run and never written to disk, so output differs between runs.
+With the same salt, output is byte-identical.
+
+## Levels
+
+| Level | Name | What happens | Status |
+|---|---|---|---|
+| L1 | pseudonymize | Direct identifiers become realistic, **consistent** fakes: "Dana Kim", "Dana", "@dana.kim" and "dana.kim@globex.example" all become the same fake person. Dates and amounts are kept. | ✅ v0.1 |
+| L2 | generalize | L1, plus dates → "Month YYYY", money → ranges ("$1k–$10k"), long numeric IDs masked. | ✅ v0.1 |
+| L3 | mask | Every detected entity → a typed, consistently numbered placeholder: `[PERSON_3]`, `[EMAIL_1]`, `[DATE_2]`. | ✅ v0.1 |
+| L4 | rewrite | A local LLM rewrites from a stripped outline. | 🗺 planned |
+| L5 | synthesize | Generate from a schema and description only. | 🗺 planned |
+
+## What it detects
+
+`PERSON, ORG, EMAIL, PHONE, SSN, CREDIT_CARD, IP_ADDRESS, URL, API_KEY,
+HANDLE, CUSTOM, DATE, MONEY, NUMBER_ID`, using:
+
+- **regex** detectors for structured values (Luhn-checked cards, IPv4 octet
+  checks, common API key prefixes, dates, money, long numeric IDs);
+- a **first-name dictionary** with a common-word exclusion list and
+  honorific cues (no ML);
+- **corpus learning**: names and organizations learned from email addresses
+  and handles in the same input, kept in memory only;
+- a **gazetteer** (`--gazetteer FILE`, one term per line or `TYPE<TAB>term`)
+  for codenames, customer names and internal terms;
+- optionally **Presidio** (`pip install 'priveil[presidio]'`, then
+  `--detector presidio`), merged with the regex results.
+
+## CLI
+
+```text
+priveil run  INPUT -o OUTPUT [--level 1|2|3] [--field text] [--gazetteer F]
+                             [--salt S] [--detector regex|presidio] [--mapping-out F]
+priveil eval INPUT [--level 1|2|3] [--field text] [--gazetteer F] [--salt S]
+                   [--detector regex|presidio] [--canaries-per-record N]
+                   [--out DIR] [--fail-if "metric>value"]... [--show-examples]
+priveil demo [--out DIR]
+priveil --version
+```
+
+- `INPUT` is a `.jsonl` file (text under `--field`, other keys kept), any
+  other file (the whole file is one document), or `-` for stdin. Output
+  mirrors the input; `-o -` writes to stdout.
+- `--mapping-out` writes the original→fake map. **That file is a
+  re-identification key**: priveil warns loudly, writes it owner-readable
+  only, and never writes it unless asked.
+- `--fail-if` takes any key of `report.json["summary"]` and is repeatable,
+  which makes `priveil eval` usable as a CI gate.
+- `--show-examples` adds before/after examples to the report. Those contain
+  **original text**, so priveil prints a warning; leave it off for reports
+  you share.
+
+Exit codes: `0` ok · `1` a `--fail-if` check was violated · `2` usage, I/O or
+value error, or the Presidio extra is missing.
+
+## The privacy report
+
+`priveil eval` plants fake secrets ("canaries") into copies of your records,
+anonymizes them, and measures what got through. It writes `report.json` and a
+single self-contained `report.html` (summary tiles, per-type tables, a canary
+table, and a "What this does NOT guarantee" box), and prints a short summary.
+
+The excerpt below is **illustrative only**: it shows the shape of the
+terminal summary, not real results. Run `priveil demo` to produce actual
+numbers for the synthetic demo corpus.
+
+```text
+$ priveil eval demo_out/corpus.jsonl --level 1 --out report/
+Measured privacy at L1 (measured on this input, not guaranteed):
+  canary_survival_EMAIL          0.000
+  canary_survival_PERSON_COMMON  0.040
+  canary_survival_PERSON_RARE    0.610
+  canary_survival_CODENAME       1.000
+  consistency                    1.000
+  leak_rate_EMAIL                0.000
+  leak_rate_PERSON               0.070
+  text_retention                 0.810
+  ... 31 more metrics in report.json
+wrote report/report.json and report/report.html
+```
+
+`PERSON_RARE` and `CODENAME` canaries are reported as **expected
+limitations**: rare names outside the dictionary and codenames you did not
+put in a gazetteer are exactly what a dictionary-and-regex detector misses.
+
+## Limitations
+
+Read this before using priveil on anything that matters.
+
+- **No NER without Presidio.** The default backend is regex plus a name
+  dictionary plus corpus learning. It has no statistical named-entity
+  recognition.
+- **Rare names and unknown codenames can leak.** Names absent from the
+  dictionary, never seen in an email address or handle, and not in your
+  gazetteer will pass through. The report measures this; it does not fix it.
+- **No formal differential privacy.** v0.1 has no DP mechanism and reports no
+  ε. Swapping names and masking values gives no mathematical guarantee.
+- **Measured, not guaranteed.** Every number in the report is measured on the
+  input you gave it, with the canaries it planted. A good score on one corpus
+  says nothing certain about another.
+- **No compliance claim.** priveil does not make data GDPR- or
+  HIPAA-compliant, and using it is not a substitute for your own legal and
+  security review.
+- **Context can still identify people.** Job titles, rare events, writing
+  style and combinations of kept details (L1 keeps dates and amounts) can
+  re-identify someone even when every name is replaced.
+- **The salt and the mapping file are secrets.** Anyone with the salt can
+  reproduce the mapping; anyone with `--mapping-out` output can reverse it.
+
+## Roadmap
+
+- **L4 rewrite**: a local LLM (for example via Ollama) rewrites each record
+  from a stripped outline.
+- **L5 synthesize**: generate records from a schema and description only.
+- **Tables via a dpmm adapter**: a tabular stage with a *formal* ε, labeled
+  as formal and only for that stage.
+- **Public benchmark** on open datasets (for example Enron emails, Ubuntu IRC).
+- Linkage and membership-inference attacks in the report; a plugin API.
+
+## Development
+
+```console
+$ make install   # pip install -e '.[dev]'
+$ make verify    # lint → test → demo → build
+```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md) and
+[CHANGELOG.md](CHANGELOG.md). Licensed under [Apache-2.0](LICENSE).

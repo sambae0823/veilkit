@@ -38,7 +38,18 @@ priveil = "priveil.cli:main"
 packages = ["src/priveil"]
 
 [tool.hatch.build.targets.sdist]
-include = ["src/priveil", "tests", "docs", "README.md", "LICENSE", "Makefile", "pyproject.toml"]
+include = [
+    "src/priveil",
+    "tests",
+    "docs",
+    "README.md",
+    "LICENSE",
+    "SECURITY.md",
+    "CONTRIBUTING.md",
+    "CHANGELOG.md",
+    "Makefile",
+    "pyproject.toml",
+]
 
 [tool.ruff]
 line-length = 100
