@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -23,6 +24,9 @@ MAPPING_WARNING = (
     "WARNING: {path} is a RE-IDENTIFICATION KEY mapping original values to fakes. "
     "Store it like the original data, or delete it."
 )
+SUMMARY_LIMIT = 12
+#: Summary keys shown first in the terminal summary, when the report has them.
+HEADLINE_HINTS = ("leak_rate", "canary_survival", "consistency", "false_positive", "retention")
 EXAMPLES_WARNING = (
     "WARNING: --show-examples puts ORIGINAL sensitive text into the report. "
     "Do not share this report."
@@ -31,6 +35,33 @@ EXAMPLES_WARNING = (
 
 def _err(message: str) -> None:
     print(f"priveil: {message}", file=sys.stderr)
+
+
+def _format_number(value: object) -> str:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return str(value)
+    if isinstance(value, int):
+        return str(value)
+    return f"{value:.3f}"
+
+
+def format_summary(summary: dict, level: int, limit: int = SUMMARY_LIMIT) -> str:
+    """Return a short, plain-text view of ``report["summary"]``.
+
+    Headline metrics (leak rates, canary survival, consistency, ...) come
+    first; the full set is always in report.json.
+    """
+    keys = sorted(summary)
+    headline = [k for k in keys if any(h in k for h in HEADLINE_HINTS)]
+    rest = [k for k in keys if k not in headline]
+    shown = (headline + rest)[:limit]
+    lines = [f"Measured privacy at L{level} (measured on this input, not guaranteed):"]
+    width = max((len(k) for k in shown), default=0)
+    lines += [f"  {k.ljust(width)}  {_format_number(summary[k])}" for k in shown]
+    hidden = len(keys) - len(shown)
+    if hidden > 0:
+        lines.append(f"  ... {hidden} more metrics in report.json")
+    return "\n".join(lines)
 
 
 def _add_common_options(p: argparse.ArgumentParser) -> None:
@@ -136,12 +167,17 @@ def _cmd_run(args: argparse.Namespace) -> int:
     out = [{**r, args.field: anon.anonymize(r[args.field])} for r in records]
     write_records(out, args.output, kind, args.field)
     if args.mapping_out:
-        path = Path(args.mapping_out)
-        path.write_text(
-            json.dumps(anon.mapping(), ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-        )
-        _err(MAPPING_WARNING.format(path=path))
+        _write_mapping(Path(args.mapping_out), anon.mapping())
     return 0
+
+
+def _write_mapping(path: Path, mapping: dict) -> None:
+    """Write the re-identification key owner-readable only, then warn loudly."""
+    data = json.dumps(mapping, ensure_ascii=False, indent=2) + "\n"
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        fh.write(data)
+    _err(MAPPING_WARNING.format(path=path))
 
 
 def _cmd_eval(args: argparse.Namespace) -> int:
@@ -167,7 +203,9 @@ def _cmd_eval(args: argparse.Namespace) -> int:
         detector=args.detector,
         show_examples=args.show_examples,
     )
+    Path(args.out).mkdir(parents=True, exist_ok=True)
     json_path, html_path = write_report(report, args.out)
+    print(format_summary(report.get("summary", {}), args.level))
     print(f"wrote {json_path} and {html_path}")
 
     violations = check_fail_if(report["summary"], args.fail_if)
