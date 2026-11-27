@@ -8,4 +8,22 @@ def luhn_valid(digits: str) -> bool:
 
     Non-digit input or an empty string returns False.
     """
-    raise NotImplementedError("luhn_valid is implemented by the core task")
+    if not digits or not digits.isascii() or not digits.isdigit():
+        return False
+    total = 0
+    for i, ch in enumerate(reversed(digits)):
+        d = ord(ch) - 48
+        if i % 2 == 1:
+            d *= 2
+            if d > 9:
+                d -= 9
+        total += d
+    return total % 10 == 0
+
+
+def luhn_check_digit(partial: str) -> str:
+    """Return the digit that makes ``partial + digit`` Luhn-valid."""
+    for d in "0123456789":
+        if luhn_valid(partial + d):
+            return d
+    raise ValueError(f"not a digit string: {partial!r}")  # pragma: no cover

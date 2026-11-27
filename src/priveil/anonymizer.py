@@ -5,10 +5,23 @@ from __future__ import annotations
 from collections.abc import Iterable, Sequence
 from pathlib import Path
 
+from priveil.detectors import DETECTORS, detect
+from priveil.detectors.gazetteer import load_gazetteer
+from priveil.detectors.learn import LearnedTerms, learn_from_corpus
+from priveil.replace.levels import LEVELS, apply_level
+from priveil.replace.mapping import Mapper
 from priveil.types import EntityType, Span
 
 #: A gazetteer argument: a path to a gazetteer file, or pre-parsed pairs.
 GazetteerArg = str | Path | Sequence[tuple[EntityType, str]] | None
+
+
+def _load(gazetteer: GazetteerArg) -> list[tuple[EntityType, str]]:
+    if gazetteer is None:
+        return []
+    if isinstance(gazetteer, (str, Path)):
+        return load_gazetteer(gazetteer)
+    return [(EntityType(t), term) for t, term in gazetteer]
 
 
 class Anonymizer:
@@ -35,23 +48,58 @@ class Anonymizer:
         gazetteer: GazetteerArg = None,
         detector: str = "regex",
     ) -> None:
-        raise NotImplementedError("Anonymizer is implemented by the core task")
+        if level not in LEVELS:
+            raise ValueError(f"unknown level {level!r} (expected one of {sorted(LEVELS)})")
+        if detector not in DETECTORS:
+            raise ValueError(f"unknown detector {detector!r} (expected one of {DETECTORS})")
+        if detector == "presidio":
+            from priveil.detectors.presidio import ensure_presidio
+
+            ensure_presidio()
+        self.level = level
+        self.detector = detector
+        self.gazetteer = _load(gazetteer)
+        self.learned = LearnedTerms()
+        self._mapper = Mapper(salt)
+
+    def _detect(self, text: str, learned: LearnedTerms) -> list[Span]:
+        return detect(
+            text, gazetteer=self.gazetteer or None, learned=learned, detector=self.detector
+        )
+
+    def _with_doc_terms(self, text: str) -> LearnedTerms:
+        doc = learn_from_corpus([text])
+        return LearnedTerms(self.learned.names | doc.names, self.learned.orgs | doc.orgs)
 
     def fit(self, texts: Iterable[str]) -> Anonymizer:
-        """Learn names/orgs from ``texts`` (emails, handles); returns ``self``."""
-        raise NotImplementedError
+        """Learn names/orgs from ``texts`` (emails, handles); returns ``self``.
+
+        Every value detected in the corpus is also registered with the mapper
+        so no fake can equal another original. Nothing is written to disk.
+        """
+        texts = list(texts)
+        learned = learn_from_corpus(texts)
+        self.learned.names |= learned.names
+        self.learned.orgs |= learned.orgs
+        for text in texts:
+            for span in self._detect(text, self.learned):
+                self._mapper.observe(span.type, span.text)
+        return self
 
     def anonymize(self, text: str) -> str:
         """Return the anonymized ``text``."""
-        raise NotImplementedError
+        return self.anonymize_with_spans(text)[0]
 
     def anonymize_with_spans(self, text: str) -> tuple[str, list[Span]]:
         """Return the anonymized text and the spans detected in the *original* text."""
-        raise NotImplementedError
+        spans = self._detect(text, self._with_doc_terms(text))
+        for span in spans:
+            self._mapper.observe(span.type, span.text)
+        return apply_level(text, spans, self.level, self._mapper), spans
 
     def mapping(self) -> dict[str, dict[str, str]]:
         """Return ``{type: {original: replacement}}`` accumulated so far."""
-        raise NotImplementedError
+        return self._mapper.mapping()
 
 
 def anonymize(
@@ -61,4 +109,4 @@ def anonymize(
     gazetteer: GazetteerArg = None,
 ) -> str:
     """One-shot convenience wrapper: ``Anonymizer(...).fit([text]).anonymize(text)``."""
-    raise NotImplementedError("anonymize is implemented by the core task")
+    return Anonymizer(level=level, salt=salt, gazetteer=gazetteer).fit([text]).anonymize(text)
