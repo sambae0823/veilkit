@@ -6,6 +6,58 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - Pre-release
+
+v0.3 adds **L4: rewrite with a local LLM**. It also ships the v0.2 changes
+listed under "v0.2 changes" below, which were never released as a separate
+version. Not yet published to PyPI.
+
+### Added
+- **L4 rewrite** (`--level 4`): L3 masking, then a local LLM writes an outline
+  of the masked text (fixed JSON schema, re-validated in code) and rewrites
+  the record from that outline alone. Code-side guards check placeholder
+  integrity, copied runs of 6+ words, length, refusals and JSON output; a
+  failure retries once and then falls back to the record's L3 text, never the
+  original. The rewrite is re-scanned with veilkit's detectors and its
+  placeholders are refilled with the L1 fakes. `--l4-mode paraphrase`
+  rewrites the masked text directly (higher fidelity, lower privacy).
+- LLM backends with standard-library HTTP only: Ollama (default,
+  `http://127.0.0.1:11434`), OpenAI-compatible local servers (llama.cpp
+  server, LM Studio, vLLM) and a model-free fake backend. LLM URLs must be on
+  a loopback host unless `--allow-remote-llm` is passed, which prints a loud
+  warning. Replies are cached per run in memory; `--llm-cache DIR` opts in to
+  an on-disk cache (it holds model output derived from masked text).
+- CLI flags for `veilkit run|eval --level 4`: `--llm`, `--llm-url`,
+  `--llm-api`, `--llm-timeout`, `--llm-seed`, `--temperature`, `--l4-mode`,
+  `--allow-remote-llm`, `--llm-cache`, and `--embed-model` for `eval`. Every
+  L4 run reports on stderr how many records fell back to L3 and why; with an
+  unreachable server every record is its L3 text and stderr says so.
+- Python API: `Anonymizer(level=4, llm=...)`, `Anonymizer.rewrite()` (returns
+  an `L4Result`), `anonymize(..., llm=...)` and
+  `veilkit.l4.pipeline.rewrite_corpus`. L1–L3 output is unchanged.
+- L4 eval metrics in `report.json` and `report.html`: fallback rate and
+  reasons, copy rate and longest copied run (rewritten and all records),
+  placeholder integrity (final and first attempt), invented identifiers,
+  meaning similarity and retrieval (with an embedding model), canary
+  survival split by rewritten and fallback records, and five prompt-injection
+  cases (reported, not gated).
+- `make verify` gates L4 on the fake backend (placeholder integrity 1.0,
+  0 invented identifiers, 0 structured canary survival) and checks that two
+  L4 fake-backend runs are byte-identical. It stays model-free.
+- `make verify-llm` (opt-in): checks the local Ollama server and models, then
+  runs the L4 eval on the demo corpus with `qwen3:8b` and enforces every L4
+  gate. An optional weekly GitHub Actions job runs it on a subset with a
+  small model; it never runs on pull requests.
+
+### Notes
+- L4 is **measured, not guaranteed**. With the shipped outline prompt it does
+  little for values veilkit did not detect; fallback records carry L3's
+  leaks; paraphrase mode keeps undetected values; a reworded prompt injection
+  can pass the copy guard; it takes about 14 s per record on a 16 GB Apple
+  M4; and LLM output is only best-effort deterministic. See the README.
+
+## v0.2 changes (never released separately; shipped in 0.3.0)
+
 ### Added
 - Standalone organization detection with no email domain: legal suffixes
   (`Inc.`, `LLC`, `GmbH`, ...), contextual cues (`Zantoro wants the renewal`,

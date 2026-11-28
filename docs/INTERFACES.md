@@ -216,6 +216,7 @@ already call the APIs above and contain no business logic. Exit codes:
 
 Flags:
 - `run INPUT -o OUTPUT [--level] [--field] [--gazetteer] [--salt] [--detector] [--mapping-out]`
+  (v0.3: `--level 4` and the L4 flags, see "M3 integration" below)
 - `eval INPUT [--level] [--field] [--gazetteer] [--salt] [--detector]
   [--canaries-per-record N] [--out DIR] [--fail-if EXPR]... [--show-examples]`
 - `demo [--out DIR]` (default `demo_out`)
@@ -308,3 +309,62 @@ tokens that are not input placeholders), `near_misses`, `longest_copy`,
 `l4/prompts.py`: `OUTLINE_SCHEMA` and the fixed system/user prompts for the
 outline, rewrite and paraphrase calls. The prompts are measured behaviour:
 change them only together with a new measurement.
+
+### M3 integration (CLI, Python API, `make verify-llm`)
+
+`anonymizer.py`: level 4 on the public class. `REWRITE_LEVEL = 4` is not in
+`replace.levels.LEVELS` (L4 is built on levels 1 and 3), so `anonymize_at`
+and `replace_spans` still accept 1-3 only.
+```python
+class Anonymizer:
+    def __init__(self, level=1, salt=None, gazetteer=None, detector="regex",
+                 llm: LLMBackend | None = None, l4_settings: L4Settings | None = None)
+        # level 4 needs llm; llm/l4_settings below level 4 raise ValueError
+    def rewrite(self, text, kind=None) -> L4Result
+        # level 4 only: mask_record + rewrite_record on this (fitted) instance
+    # anonymize()/anonymize_with_spans() at level 4 return rewrite(text).output
+    # and the spans detected in the original text
+def anonymize(text, level=1, salt=None, gazetteer=None, llm=None) -> str
+```
+
+`l4/pipeline.py`: `mask_record(text, anonymizer) -> (masked, required,
+spans)` masks one text on a fitted anonymizer (L3, then its L1 fakes in L1
+order); `mask_corpus` is `fit` plus `mask_record` per text.
+
+`llm/fake.py`: `template_reply(request) -> str`, a model-free stand-in that
+answers the outline call with a valid outline naming each required
+placeholder and the rewrite/paraphrase call with a templated message that
+uses each placeholder once. It passes the guards and invents nothing. The
+CLI uses it for `--llm-api fake` (with `FakeEmbedder`), and `make verify`
+uses that for its L4 gates.
+
+`llm/preflight.py`: `check(url, models, digest=None) -> list[str]` (problems;
+empty when ready) and `main(argv)`, run as `python -m veilkit.llm.preflight`
+by `make verify-llm`. One `/api/tags` call, loopback only; a digest mismatch
+is a stderr warning, not a failure.
+
+`eval/l4_metrics.py`: an `LLMError` from the embedder omits the
+`l4_meaning_similarity_*` and `l4_retrieval_top1` keys and puts the reason in
+`report["l4"]["similarity"]["note"]`, so a failed embedding call cannot lose
+a long run (a gate on those keys then fails as an unknown metric).
+
+`cli.py`, `--level 4` (`run` and `eval`): `--llm` (`qwen3:8b`), `--llm-url`
+(`http://127.0.0.1:11434`), `--llm-api auto|ollama|openai|fake` (`auto`:
+`openai` when the URL path ends in `/v1`), `--llm-timeout` (60),
+`--llm-seed` (7), `--temperature` (0.2), `--l4-mode outline|paraphrase`,
+`--allow-remote-llm`, `--llm-cache DIR` (needs `--salt`; warns); `eval` adds
+`--embed-model` (`nomic-embed-text`, `none` to skip; one probe call up front,
+and a failure skips the metrics with a warning). The chat backend is always
+wrapped in `CachedBackend`. `run` calls `rewrite_corpus` with an
+`Anonymizer(level=4, llm=...)` and record kinds from the `kind` field; `eval`
+calls `run_eval(level=4, llm=..., embedder=..., l4_settings=...)`. Both print
+`l4_fallback_summary(...)` to stderr: records rewritten, records that fell
+back and why, and a server-unreachable line when every fallback was
+`unreachable`. L4 flags are ignored at levels 1-3.
+
+Makefile: `demo` (and so `verify`) adds the `L4_FAKE_GATES` eval and a `cmp`
+of two fake-backend `run --level 4` outputs. `verify-llm` (not part of
+`verify`) runs the preflight, `veilkit demo`, keeps every `LLM_STRIDE`-th
+record and runs `veilkit eval --level 4 --l4-mode outline` with
+`LLM_GATES` (default `L4_LLM_GATES`). `tests/test_verify_llm.py` keeps both
+gate lists in step with ACCEPTANCE v0.3 items 7 and 9.

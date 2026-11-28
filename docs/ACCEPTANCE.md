@@ -511,9 +511,19 @@ rate. Copy metrics compare the original text with the final output; the
       `Anonymizer(level=4, llm=...)` in the Python API.
 - [ ] `DESIGN.md` and the levels table no longer mark L4 as planned.
 - [ ] **README limits** state plainly:
-  - L4 reduces leaks of **undetected** values (rare names, cue-less orgs,
-    codenames) **only for records it rewrites, and only in outline mode**
-    (M0: 16 → 3 visible undetected canaries in rewritten records);
+  - L4 can reduce leaks of **undetected** values (rare names, cue-less orgs,
+    codenames) **only for records it rewrites, and only in outline mode**, and
+    with the shipped outline prompt it does little: the M2b measurement
+    (60-record M0 subset, qwen3:8b) kept **12 of 15** visible undetected
+    canaries in rewritten records. The README must **not** cite the M0
+    result (16 → 3), which came from an outline prompt that also generalized
+    placeholders and lost their roles. A two-pass outline (keep placeholders,
+    then generalize unbracketed names behind shielded placeholders) was
+    measured and **not adopted**: 4 of 16 surviving against a bar of ≤ 3,
+    1 person-role swap against 0, and 20.3 s per record. There is no
+    two-pass code. (Amended in M3 from the M2b pipeline measurement and the
+    two-pass experiment, both 2026-11-28; the full-corpus numbers in the
+    README replace these subset numbers.)
   - **every fallback record carries L3's leaks**;
   - **paraphrase mode keeps undetected values**;
   - **a reworded prompt injection can pass the copy guard** and make the model

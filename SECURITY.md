@@ -28,6 +28,10 @@ We aim to acknowledge reports within 7 days.
 ## What counts as a security issue
 
 - A runtime network call or any telemetry (veilkit must run fully locally).
+  The one exception is L4 (`--level 4`), which talks to the configured LLM
+  server; a call to a non-loopback host without `--allow-remote-llm`, or any
+  original (unmasked) text reaching the LLM, is a security issue.
+- L4 returning original text instead of the rewrite or the L3 fallback.
 - Original sensitive text written somewhere it should not be: into
   `report.json`/`report.html` without `--show-examples`, into logs, or to disk
   other than the requested output or `--mapping-out` file.
