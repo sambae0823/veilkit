@@ -1,5 +1,7 @@
 # priveil v0.1: Acceptance Criteria
 
+> **v0.2 note:** see [v0.2 changes](#v02-changes) at the end of this file; it amends the v0.1 spec below.
+
 This file is the definition of done for v0.1. Work is complete only when
 **every box below is true** and `make verify` exits 0 on `main`.
 
@@ -159,3 +161,85 @@ fictional companies of "Acme".
     benchmark)
 - `LICENSE` (Apache-2.0), `SECURITY.md`, `CONTRIBUTING.md`, `CHANGELOG.md`
 - `.gitignore` (ignores generated demo output)
+
+## v0.2 changes
+
+The v0.1 text above is history and remains the base spec. Everything below
+amends it; where they conflict, this section wins. v0.2 is complete only when
+every box in this section **and** every still-applicable v0.1 box is true and
+`make verify` exits 0 on `main`.
+
+### 1. Rename to `veilkit`
+- [ ] The distribution name is `veilkit` (`pyproject.toml`), and the optional
+      extra is `veilkit[presidio]`.
+- [ ] The import package is `src/veilkit` (`from veilkit import anonymize`,
+      `Anonymizer`).
+- [ ] The CLI command is `veilkit` (`veilkit run`, `veilkit eval`,
+      `veilkit demo`, `veilkit --version`).
+- [ ] All docs, tests, CI, `Makefile`, `README.md` and `CHANGELOG.md` use the
+      new name.
+- [ ] No `priveil` string remains anywhere in the repo, except a note in
+      `CHANGELOG.md` recording the rename.
+- [ ] All v0.2 deliverables (the "Repo deliverables" and "CLI" sections above)
+      use the new names in place of `priveil`.
+
+### 2. L1 changes dates and money (they must not be kept)
+This **supersedes** the v0.1 L1 row "Dates and amounts are kept". L2 and L3
+behavior is otherwise unchanged.
+- [ ] **Dates at L1** are shifted by one consistent per-salt day offset applied
+      across the whole corpus, so intervals between dates are preserved.
+- [ ] Shifted dates are rendered in the **original format** of each date.
+- [ ] The date shift is deterministic per salt (same salt → same offset).
+- [ ] **Money at L1** is replaced consistently: the same value → the same fake.
+- [ ] The fake amount applies a per-salt jitter of about ±15%.
+- [ ] The fake amount keeps the currency symbol or code, the separators and
+      the decimal precision of the original.
+- [ ] The L1 quality gates include `leak_rate_DATE = 0` and
+      `leak_rate_MONEY = 0` (see "Quality gates (v0.2)").
+
+### 3. Date and time format coverage
+Each of these formats is detected **at all levels** (L1, L2, L3):
+- [ ] `Feb 21st` (month and ordinal day, no year)
+- [ ] `21.02.2025` (dotted European)
+- [ ] `2/21` (numeric month/day, no year)
+- [ ] `Q1 2025` (quarters)
+- [ ] Weekday-prefixed dates such as `Friday, February 21, 2025`, where the
+      detected span covers the **whole** text including the weekday
+- [ ] Times such as `3pm` and `15:30`
+
+### 4. Money: full European number formats
+- [ ] European number formats are fully supported for money (`.` as thousands
+      separator, `,` as decimal separator).
+- [ ] `€1.234,56` is detected as one MONEY span; at L3 it does **not** become
+      `[MONEY_1],56`.
+- [ ] No partial leak of a European-format amount at any level.
+
+### 5. Standalone ORG detection
+Standalone org names with no email domain must be detected (e.g. in
+`Zantoro wants the renewal`, `Zantoro` is detected at L1 and at L3).
+- [ ] Legal suffixes such as Inc, LLC, Ltd, GmbH, Corp, etc.
+- [ ] Contextual cues.
+- [ ] Gazetteer.
+- [ ] Corpus learning: any org seen anywhere in the corpus is applied
+      everywhere in the corpus.
+- [ ] A new `ORG_STANDALONE` canary is added to eval, and its survival is
+      reported honestly (shown in `report.json` and `report.html`, not hidden).
+- [ ] The demo corpus includes records with standalone org mentions.
+
+### 6. Regression tests
+- [ ] A regression test uses this exact sentence:
+
+      ok synced with Ravi Iqbal (@ravi.iqbal) and Zantoro wants the renewal at £619.08, signing on 2025-02-21
+
+  - at **L1** none of `Ravi`, `Iqbal`, `ravi.iqbal`, `Zantoro`, `619.08`,
+    `2025-02-21` may appear in the output;
+  - at **L3** all of them must be placeholders.
+- [ ] Tests cover every date/time format listed in item 3.
+- [ ] Tests cover every money format listed in item 4.
+
+### Quality gates (v0.2): `make verify` must pass all of these
+- [ ] Everything v0.1 required in "Quality gates" still holds (with the
+      renamed `veilkit` commands).
+- [ ] On the demo corpus at **L1**: `leak_rate_DATE = 0` and
+      `leak_rate_MONEY = 0`, enforced by `make verify`.
+- [ ] README numbers are real numbers from the actual v0.2 demo run.
