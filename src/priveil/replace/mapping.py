@@ -125,6 +125,7 @@ class Mapper:
         gen: Callable[[int], str],
         key: Callable[[str], str] = str.casefold,
         fallback: Callable[[int], str] | None = None,
+        contains_original: bool = False,
     ) -> str:
         """Return the canonical fake for ``norm``, unique within ``namespace``."""
         cache = self._canon.setdefault(namespace, {})
@@ -142,7 +143,12 @@ class Mapper:
                 seed = base + attempt - _RANDOM_ATTEMPTS
             candidate = gen(seed)
             k = key(candidate)
-            if k != norm and k not in used and k not in avoid:
+            if (
+                k != norm
+                and k not in used
+                and k not in avoid
+                and not (contains_original and any(a in k for a in avoid))
+            ):
                 break
         else:
             if fallback is not None:
@@ -359,7 +365,10 @@ class Mapper:
             canon = self._unique("CREDIT_CARD", _digits(original), fakes.card_digits, key=_digits)
             return fakes.format_card(canon, original)
         if et is EntityType.IP_ADDRESS:
-            return self._unique("IP_ADDRESS", original.strip(), fakes.fake_ip, key=str)
+            # A fake like 192.0.2.15 must not contain an original 192.0.2.1 either.
+            return self._unique(
+                "IP_ADDRESS", original.strip(), fakes.fake_ip, key=str, contains_original=True
+            )
         if et is EntityType.API_KEY:
             return self._unique(
                 "API_KEY", original, lambda s: fakes.fake_api_key(s, original), key=str

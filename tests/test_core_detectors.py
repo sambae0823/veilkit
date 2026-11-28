@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import itertools
 
 import pytest
 
@@ -302,7 +303,7 @@ def test_detect_returns_sorted_non_overlapping():
     text = "Dana Kim (dana.kim@globex.example, @dana.kim) paid $1,200 on 2025-11-24, id 9876543"
     spans = detect(text, learned=learn_from_corpus([text]))
     assert spans == sorted(spans, key=lambda s: s.start)
-    assert all(not a.overlaps(b) for a, b in zip(spans, spans[1:]))
+    assert all(not a.overlaps(b) for a, b in itertools.pairwise(spans))
     assert [(s.text, s.type) for s in spans] == [
         ("Dana Kim", T.PERSON),
         ("dana.kim@globex.example", T.EMAIL),
