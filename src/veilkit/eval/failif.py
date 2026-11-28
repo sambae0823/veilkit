@@ -2,7 +2,7 @@
 
 An expression is ``<metric><op><number>``, e.g. ``leak_rate_EMAIL>0`` or
 ``consistency < 1``. Whitespace around the parts is ignored. Metric names are
-the keys of ``report["summary"]`` (see :mod:`priveil.eval.runner`). The check
+the keys of ``report["summary"]`` (see :mod:`veilkit.eval.runner`). The check
 *fails* when the comparison holds.
 """
 

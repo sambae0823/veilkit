@@ -20,7 +20,7 @@ from collections import Counter, defaultdict
 from collections.abc import Sequence
 from difflib import SequenceMatcher
 
-from priveil.types import Span
+from veilkit.types import Span
 
 _TOKEN = re.compile(r"\w+|[^\w\s]")
 

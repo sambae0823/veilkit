@@ -1,7 +1,7 @@
 """Keyed fake generators drawing only from reserved/test ranges (owner: core).
 
 Every generator takes a deterministic ``seed`` (derived by the
-:class:`~priveil.replace.mapping.Mapper` from ``HMAC(salt, type|value)``) and
+:class:`~veilkit.replace.mapping.Mapper` from ``HMAC(salt, type|value)``) and
 returns a value that cannot be real:
 
 * emails and URLs under the ``.example`` TLD (RFC 2606)
@@ -23,9 +23,9 @@ import re
 from collections.abc import Callable
 from functools import lru_cache
 
-from priveil.detectors._words import COMMON_WORDS
-from priveil.luhn import luhn_check_digit
-from priveil.types import EntityType
+from veilkit.detectors._words import COMMON_WORDS
+from veilkit.luhn import luhn_check_digit
+from veilkit.types import EntityType
 
 #: Signature of a fake generator: ``(seed, original) -> fake``. ``original`` is
 #: passed so generators can mirror its shape (separators, length, case).

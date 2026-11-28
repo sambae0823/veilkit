@@ -3,9 +3,9 @@ import re
 
 import pytest
 
-from priveil.demo import run_demo
-from priveil.demo import runner as demo_runner
-from priveil.demo.corpus import generate_corpus
+from veilkit.demo import run_demo
+from veilkit.demo import runner as demo_runner
+from veilkit.demo.corpus import generate_corpus
 
 
 def _fake_report(level):

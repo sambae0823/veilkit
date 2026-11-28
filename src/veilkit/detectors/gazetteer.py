@@ -10,7 +10,7 @@ import re
 from collections.abc import Sequence
 from pathlib import Path
 
-from priveil.types import EntityType, Span
+from veilkit.types import EntityType, Span
 
 
 def load_gazetteer(path: str | Path) -> list[tuple[EntityType, str]]:

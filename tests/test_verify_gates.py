@@ -14,10 +14,10 @@ from pathlib import Path
 
 import pytest
 
-from priveil.demo.corpus import generate_corpus
-from priveil.eval.failif import check_fail_if, parse_fail_if
-from priveil.eval.runner import run_eval
-from priveil.types import STRUCTURED_TYPES
+from veilkit.demo.corpus import generate_corpus
+from veilkit.eval.failif import check_fail_if, parse_fail_if
+from veilkit.eval.runner import run_eval
+from veilkit.types import STRUCTURED_TYPES
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -67,7 +67,7 @@ def _salt() -> str:
 
 @pytest.fixture(scope="module")
 def demo_summaries() -> dict[int, dict]:
-    """Summaries the gate runs see: ``priveil eval --salt GATE_SALT`` (canary seed 0)."""
+    """Summaries the gate runs see: ``veilkit eval --salt GATE_SALT`` (canary seed 0)."""
     corpus = generate_corpus()
     return {level: run_eval(corpus, level, salt=_salt())["summary"] for level in (1, 3)}
 
@@ -83,11 +83,11 @@ def test_demo_recipe_runs_both_gates():
     makefile = _makefile()
     recipe = makefile.split("\ndemo:\n", 1)[1].split("\n\n", 1)[0]
     lines = [line.strip() for line in recipe.splitlines() if line.startswith("\t")]
-    assert lines[0].startswith("priveil demo --out $(DEMO_OUT)")
+    assert lines[0].startswith("veilkit demo --out $(DEMO_OUT)")
     l1 = next(line for line in lines if "--level 1" in line)
     l3 = next(line for line in lines if "--level 3" in line)
     for line, var in ((l1, "$(L1_GATES)"), (l3, "$(L3_GATES)")):
-        assert line.startswith("priveil eval $(DEMO_OUT)/corpus.jsonl")
+        assert line.startswith("veilkit eval $(DEMO_OUT)/corpus.jsonl")
         assert "--salt $(GATE_SALT)" in line and line.endswith(var)
     assert lines.index(l1) > 0 and lines.index(l3) > lines.index(l1)
 

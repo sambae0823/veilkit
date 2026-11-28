@@ -11,7 +11,7 @@ from urllib.parse import urlparse
 
 import pytest
 
-from priveil.eval.canaries import (
+from veilkit.eval.canaries import (
     CANARY_KINDS,
     COMMON_FIRST_NAMES,
     EXPECTED_LIMITATIONS,

@@ -13,7 +13,7 @@ import json
 from html import escape
 from pathlib import Path
 
-from priveil.eval.runner import EXAMPLES_WARNING, NOT_GUARANTEED, kept_note
+from veilkit.eval.runner import EXAMPLES_WARNING, NOT_GUARANTEED, kept_note
 
 _CSS = """
 :root{
@@ -367,13 +367,13 @@ def render_html(report: dict) -> str:
         f"<title>Privacy report L{level}</title><style>{_CSS}</style></head><body><main>"
         "<header><div>"
         f"<h1>Privacy report · L{level} {level_name}</h1>"
-        f'<p class="sub">priveil {escape(str(report.get("version", "")))} · '
+        f'<p class="sub">veilkit {escape(str(report.get("version", "")))} · '
         f"{report.get('summary', {}).get('records', 0)} records · all numbers are measured "
         "on this input</p></div>"
         '<span class="badge">Measured, not guaranteed</span></header>'
         f"{banner}{_tiles(report)}{_canary_table(report)}{_labeled_table(report)}"
         f"{_utility(report)}{_guarantee(report)}{examples}{_summary_table(report)}"
-        "<footer>Generated locally by priveil.</footer>"
+        "<footer>Generated locally by veilkit.</footer>"
         "</main></body></html>\n"
     )
 

@@ -72,9 +72,9 @@ def test_makefile_verify_order():
 
 def test_readme_metric_names_are_real_summary_keys():
     """Every key in the README's measured-results table is a real report.json summary key."""
-    from priveil.demo.corpus import generate_corpus
-    from priveil.demo.runner import DEMO_SALT
-    from priveil.eval.runner import run_eval
+    from veilkit.demo.corpus import generate_corpus
+    from veilkit.demo.runner import DEMO_SALT
+    from veilkit.eval.runner import run_eval
 
     readme = _read("README.md")
     section = readme.split("### Measured on the demo corpus", 1)[1].split("\n## ", 1)[0]

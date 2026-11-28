@@ -1,18 +1,18 @@
-# priveil: Design Notes
+# veilkit: Design Notes
 
 ## Why
 Teams need realistic fake versions of sensitive text (support tickets, chat,
 email) to build and test AI systems without exposing real customer data.
 
 Today people string together a personal-data detector and some ad-hoc
-scripts, then hope the result is private enough. priveil packages the steps
+scripts, then hope the result is private enough. veilkit packages the steps
 behind one **level dial** and attaches a **measured privacy report** to every
 run.
 
 ## Honesty principle
 Differential privacy ε is a mathematical guarantee. It only holds when a
 mechanism adds calibrated noise. Name swapping and LLM rewriting give no such
-guarantee. So priveil:
+guarantee. So veilkit:
 - reports **measured** privacy for text: planted-canary survival, leak rate
   against labels, and, later, linkage and membership attacks
 - shows a formal ε only for stages that really provide one (future: a tables

@@ -12,9 +12,9 @@ from __future__ import annotations
 import re
 from collections.abc import Iterator
 
-from priveil.detectors._words import NON_PERSON_HANDLES
-from priveil.luhn import luhn_valid
-from priveil.types import EntityType, Span
+from veilkit.detectors._words import NON_PERSON_HANDLES
+from veilkit.luhn import luhn_valid
+from veilkit.types import EntityType, Span
 
 # --- building blocks -------------------------------------------------------
 

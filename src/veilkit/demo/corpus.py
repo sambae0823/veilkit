@@ -4,7 +4,7 @@ About 300 synthetic support tickets, Slack messages and emails for the
 fictional company "Acme" and its fictional customers. Every record is
 ``{"id", "kind", "text", "entities": [{"start", "end", "type"}]}``.
 
-No real personal data: names come from :mod:`priveil.demo.names` and every
+No real personal data: names come from :mod:`veilkit.demo.names` and every
 structured value comes from a reserved or test range (``.example`` emails and
 URLs, ``555-01xx`` phones, area-``000`` SSNs, Luhn-valid ``400000`` test-BIN
 cards, RFC 5737 IPs, and API keys that carry ``FAKE`` in their body).
@@ -27,7 +27,7 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from priveil.demo.names import COMMON_FIRST_NAMES, LAST_NAMES, RARE_FIRST_NAMES
+from veilkit.demo.names import COMMON_FIRST_NAMES, LAST_NAMES, RARE_FIRST_NAMES
 
 DEFAULT_SEED = 20251124
 

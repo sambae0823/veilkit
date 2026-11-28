@@ -14,11 +14,11 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-from priveil import __version__
-from priveil.detectors import DETECTORS
-from priveil.detectors.presidio import PresidioUnavailableError
-from priveil.io import DEFAULT_FIELD, read_records, write_records
-from priveil.replace.levels import LEVELS
+from veilkit import __version__
+from veilkit.detectors import DETECTORS
+from veilkit.detectors.presidio import PresidioUnavailableError
+from veilkit.io import DEFAULT_FIELD, read_records, write_records
+from veilkit.replace.levels import LEVELS
 
 MAPPING_WARNING = (
     "WARNING: {path} is a RE-IDENTIFICATION KEY mapping original values to fakes. "
@@ -34,7 +34,7 @@ EXAMPLES_WARNING = (
 
 
 def _err(message: str) -> None:
-    print(f"priveil: {message}", file=sys.stderr)
+    print(f"veilkit: {message}", file=sys.stderr)
 
 
 def _format_number(value: object) -> str:
@@ -91,19 +91,19 @@ def _add_common_options(p: argparse.ArgumentParser) -> None:
         "--detector",
         choices=DETECTORS,
         default="regex",
-        help="detection backend (presidio needs the priveil[presidio] extra)",
+        help="detection backend (presidio needs the veilkit[presidio] extra)",
     )
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="priveil",
+        prog="veilkit",
         description=(
             "Turn sensitive text into fake text at a chosen privacy level, "
             "with a measured (not guaranteed) privacy report. Runs 100% locally."
         ),
     )
-    parser.add_argument("--version", action="version", version=f"priveil {__version__}")
+    parser.add_argument("--version", action="version", version=f"veilkit {__version__}")
     sub = parser.add_subparsers(dest="command", metavar="COMMAND")
 
     run = sub.add_parser("run", help="anonymize INPUT into OUTPUT")
@@ -157,7 +157,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def _cmd_run(args: argparse.Namespace) -> int:
-    from priveil.anonymizer import Anonymizer
+    from veilkit.anonymizer import Anonymizer
 
     records, kind = read_records(args.input, args.field)
     anon = Anonymizer(
@@ -181,9 +181,9 @@ def _write_mapping(path: Path, mapping: dict) -> None:
 
 
 def _cmd_eval(args: argparse.Namespace) -> int:
-    from priveil.eval.failif import check_fail_if, parse_fail_if
-    from priveil.eval.report import write_report
-    from priveil.eval.runner import run_eval
+    from veilkit.eval.failif import check_fail_if, parse_fail_if
+    from veilkit.eval.report import write_report
+    from veilkit.eval.runner import run_eval
 
     for expr in args.fail_if:
         parse_fail_if(expr)  # reject malformed expressions before doing any work
@@ -215,7 +215,7 @@ def _cmd_eval(args: argparse.Namespace) -> int:
 
 
 def _cmd_demo(args: argparse.Namespace) -> int:
-    from priveil.demo.runner import run_demo
+    from veilkit.demo.runner import run_demo
 
     run_demo(args.out)
     print(f"wrote demo reports to {args.out}")

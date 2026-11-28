@@ -6,15 +6,15 @@ import re
 
 import pytest
 
-from priveil import Anonymizer, anonymize
-from priveil.detectors.regex import detect_regex
-from priveil.luhn import luhn_valid
-from priveil.replace import fakes
-from priveil.replace.generalize import generalize_date, mask_digits, money_range
-from priveil.replace.levels import LEVELS, apply_level
-from priveil.replace.mapping import Mapper
-from priveil.types import EntityType as T
-from priveil.types import Span
+from veilkit import Anonymizer, anonymize
+from veilkit.detectors.regex import detect_regex
+from veilkit.luhn import luhn_valid
+from veilkit.replace import fakes
+from veilkit.replace.generalize import generalize_date, mask_digits, money_range
+from veilkit.replace.levels import LEVELS, apply_level
+from veilkit.replace.mapping import Mapper
+from veilkit.types import EntityType as T
+from veilkit.types import Span
 
 SEEDS = range(0, 4000, 37)
 

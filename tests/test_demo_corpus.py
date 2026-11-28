@@ -5,9 +5,9 @@ from collections import Counter
 
 import pytest
 
-from priveil.demo.corpus import CUSTOMER_ORGS, DEFAULT_SEED, KINDS, VENDOR, generate_corpus
-from priveil.demo.names import COMMON_FIRST_NAMES, LAST_NAMES, RARE_FIRST_NAMES
-from priveil.types import EntityType
+from veilkit.demo.corpus import CUSTOMER_ORGS, DEFAULT_SEED, KINDS, VENDOR, generate_corpus
+from veilkit.demo.names import COMMON_FIRST_NAMES, LAST_NAMES, RARE_FIRST_NAMES
+from veilkit.types import EntityType
 
 RESERVED_NETS = [
     ipaddress.ip_network(n) for n in ("192.0.2.0/24", "198.51.100.0/24", "203.0.113.0/24")

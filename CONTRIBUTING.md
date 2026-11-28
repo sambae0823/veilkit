@@ -1,6 +1,6 @@
-# Contributing to priveil
+# Contributing to veilkit
 
-Thanks for helping. priveil is small on purpose; these rules keep it honest
+Thanks for helping. veilkit is small on purpose; these rules keep it honest
 and safe.
 
 ## Ground rules
@@ -18,7 +18,7 @@ and safe.
    in code, docs or reports.
 3. **Local only.** No runtime network calls and no telemetry.
 4. **One runtime dependency (`faker`).** Anything else must be an optional
-   extra (like `priveil[presidio]`) that fails with a clear install hint when
+   extra (like `veilkit[presidio]`) that fails with a clear install hint when
    missing.
 5. Reports must not contain original text unless the user opts in with
    `--show-examples`.
@@ -32,7 +32,7 @@ $ python -m venv .venv && . .venv/bin/activate
 $ make install      # pip install -e '.[dev]'
 $ make lint         # ruff check .
 $ make test         # pytest
-$ make demo         # priveil demo --out demo_out, then the L1/L3 --fail-if gates
+$ make demo         # veilkit demo --out demo_out, then the L1/L3 --fail-if gates
 $ make verify       # lint → test → demo → build; CI runs this on 3.10–3.13
 ```
 
@@ -54,7 +54,7 @@ metric logic.
   tests; CLI behavior is covered in `tests/test_cli.py`.
 - Keep `ruff check .` clean.
 - Add an entry under "Unreleased" in [`CHANGELOG.md`](CHANGELOG.md).
-- For a detector change, run `priveil demo` and mention how the L1 leak rates
+- For a detector change, run `veilkit demo` and mention how the L1 leak rates
   and canary survival moved.
 
 Security issues: see [SECURITY.md](SECURITY.md) instead of opening an issue.

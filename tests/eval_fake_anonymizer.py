@@ -1,4 +1,4 @@
-"""A tiny stand-in for ``priveil.Anonymizer`` used by the eval tests.
+"""A tiny stand-in for ``veilkit.Anonymizer`` used by the eval tests.
 
 It detects a few structured types (only in the reserved ranges the tests use)
 and a handful of dictionary first names, so the eval tests do not depend on the
@@ -10,8 +10,8 @@ from __future__ import annotations
 import re
 from typing import ClassVar
 
-from priveil.eval.canaries import COMMON_FIRST_NAMES
-from priveil.types import EntityType, Span
+from veilkit.eval.canaries import COMMON_FIRST_NAMES
+from veilkit.types import EntityType, Span
 
 _NAMES = "|".join(sorted({*COMMON_FIRST_NAMES, "Dana"}, key=len, reverse=True))
 
@@ -28,7 +28,7 @@ PATTERNS: tuple[tuple[EntityType, re.Pattern[str]], ...] = (
 
 
 class FakeAnonymizer:
-    """Same public surface as ``priveil.Anonymizer``; replacement is trivial."""
+    """Same public surface as ``veilkit.Anonymizer``; replacement is trivial."""
 
     instances: ClassVar[list[FakeAnonymizer]] = []
 

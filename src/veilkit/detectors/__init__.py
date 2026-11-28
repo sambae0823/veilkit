@@ -3,7 +3,7 @@
 :func:`detect` is the single entry point used by the anonymizer and eval. It
 runs the regex detectors, the dictionary name detector, corpus-learned terms,
 the optional gazetteer and (for ``detector="presidio"``) the Presidio backend,
-then resolves overlaps with :func:`priveil.detectors.overlap.resolve_overlaps`.
+then resolves overlaps with :func:`veilkit.detectors.overlap.resolve_overlaps`.
 """
 
 from __future__ import annotations
@@ -11,13 +11,13 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 
-from priveil.detectors._words import COMMON_WORDS, SURNAME_WORDS
-from priveil.detectors.gazetteer import detect_gazetteer
-from priveil.detectors.learn import LearnedTerms, detect_learned
-from priveil.detectors.names import detect_names, is_title_case
-from priveil.detectors.overlap import resolve_overlaps
-from priveil.detectors.regex import detect_regex
-from priveil.types import EntityType, Span
+from veilkit.detectors._words import COMMON_WORDS, SURNAME_WORDS
+from veilkit.detectors.gazetteer import detect_gazetteer
+from veilkit.detectors.learn import LearnedTerms, detect_learned
+from veilkit.detectors.names import detect_names, is_title_case
+from veilkit.detectors.overlap import resolve_overlaps
+from veilkit.detectors.regex import detect_regex
+from veilkit.types import EntityType, Span
 
 DETECTORS: tuple[str, ...] = ("regex", "presidio")
 
@@ -114,7 +114,7 @@ def detect(
         raise ValueError(f"unknown detector {detector!r} (expected one of {', '.join(DETECTORS)})")
     candidates: list[Span] = []
     if detector == "presidio":
-        from priveil.detectors.presidio import detect_presidio
+        from veilkit.detectors.presidio import detect_presidio
 
         candidates.extend(detect_presidio(text))
     candidates.extend(detect_regex(text))

@@ -1,7 +1,7 @@
 """The same salt gives byte-identical output (ACCEPTANCE.md "Quality gates").
 
 Covers the ``anonymize`` function, the ``Anonymizer`` class on the demo corpus
-and the ``priveil run`` CLI, in-process and across separate processes with
+and the ``veilkit run`` CLI, in-process and across separate processes with
 different hash seeds (so set or dict ordering cannot leak into the output).
 """
 
@@ -14,9 +14,9 @@ import sys
 
 import pytest
 
-from priveil import Anonymizer, anonymize
-from priveil.cli import main
-from priveil.demo.corpus import generate_corpus
+from veilkit import Anonymizer, anonymize
+from veilkit.cli import main
+from veilkit.demo.corpus import generate_corpus
 
 TEXT = (
     "Hi, Dana Kim here (dana.kim@globex.example, @dana.kim, (415) 555-2671). "
@@ -74,7 +74,7 @@ def test_cli_run_is_byte_identical_across_processes(tmp_path):
         out = tmp_path / f"out-{hash_seed}.jsonl"
         env = {**os.environ, "PYTHONHASHSEED": hash_seed}
         subprocess.run(
-            [sys.executable, "-m", "priveil", "run", str(src), "-o", str(out), "--salt", "s"],
+            [sys.executable, "-m", "veilkit", "run", str(src), "-o", str(out), "--salt", "s"],
             check=True,
             env=env,
             capture_output=True,

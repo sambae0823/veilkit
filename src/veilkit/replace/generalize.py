@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 import re
 
-from priveil.detectors._words import MONTHS
+from veilkit.detectors._words import MONTHS
 
 _MONTH_INDEX: dict[str, int] = {}
 for _i, _name in enumerate(MONTHS, start=1):

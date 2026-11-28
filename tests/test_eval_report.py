@@ -12,10 +12,10 @@ import re
 import pytest
 
 from eval_fake_anonymizer import FakeAnonymizer
-from priveil.eval import runner
-from priveil.eval.canaries import CANARY_KINDS
-from priveil.eval.failif import check_fail_if
-from priveil.eval.report import render_html, write_report
+from veilkit.eval import runner
+from veilkit.eval.canaries import CANARY_KINDS
+from veilkit.eval.failif import check_fail_if
+from veilkit.eval.report import render_html, write_report
 
 TEMPLATES = [
     "Hi team, Jennifer Smith reported the export bug. Reach her at jen.s@acme.example.",
@@ -133,7 +133,7 @@ def test_codename_canaries_avoid_gazetteer_terms():
     records = [{"text": f"Note {i}."} for i in range(10)]
     first = runner.run_eval(records, 1)
     # find which codename seed 0 plants, then forbid it through the gazetteer
-    from priveil.eval.canaries import insert_canaries
+    from veilkit.eval.canaries import insert_canaries
 
     _copies, planted = insert_canaries(records, seed=0)
     codename = next(c.value for c in planted if c.kind == "CODENAME")
@@ -201,7 +201,7 @@ def test_html_escapes_report_strings():
 
 
 def test_cli_eval_writes_reports_and_applies_fail_if(tmp_path, monkeypatch, capsys):
-    from priveil.cli import main
+    from veilkit.cli import main
 
     src = tmp_path / "in.jsonl"
     src.write_text(

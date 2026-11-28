@@ -11,7 +11,7 @@ from enum import Enum
 
 
 class EntityType(str, Enum):
-    """The closed set of entity types priveil detects and replaces."""
+    """The closed set of entity types veilkit detects and replaces."""
 
     PERSON = "PERSON"
     ORG = "ORG"

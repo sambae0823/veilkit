@@ -1,6 +1,6 @@
 import pytest
 
-from priveil.types import STRUCTURED_TYPES, TYPE_PRIORITY, EntityType, Span, type_rank
+from veilkit.types import STRUCTURED_TYPES, TYPE_PRIORITY, EntityType, Span, type_rank
 
 ALL_TYPES = [
     "PERSON", "ORG", "EMAIL", "PHONE", "SSN", "CREDIT_CARD", "IP_ADDRESS",

@@ -1,7 +1,7 @@
 PYTHON ?= python
 DEMO_OUT ?= demo_out
-# Fixed salt so the gate runs are reproducible (the same salt `priveil demo` uses).
-GATE_SALT = priveil-demo
+# Fixed salt so the gate runs are reproducible (the same salt `veilkit demo` uses).
+GATE_SALT = veilkit-demo
 
 # Quality gates from docs/ACCEPTANCE.md, as --fail-if expressions on
 # report.json["summary"] keys. A check FAILS the build when its comparison holds.
@@ -51,12 +51,12 @@ test:
 	pytest
 
 # Writes the demo reports, then enforces the quality gates at L1 and L3
-# (priveil eval exits 1 on any violated --fail-if, which fails the build).
+# (veilkit eval exits 1 on any violated --fail-if, which fails the build).
 demo:
-	priveil demo --out $(DEMO_OUT)
-	priveil eval $(DEMO_OUT)/corpus.jsonl --level 1 --salt $(GATE_SALT) --out $(DEMO_OUT)/gates/L1 $(L1_GATES)
+	veilkit demo --out $(DEMO_OUT)
+	veilkit eval $(DEMO_OUT)/corpus.jsonl --level 1 --salt $(GATE_SALT) --out $(DEMO_OUT)/gates/L1 $(L1_GATES)
 	@echo "L1 quality gates passed"
-	priveil eval $(DEMO_OUT)/corpus.jsonl --level 3 --salt $(GATE_SALT) --out $(DEMO_OUT)/gates/L3 $(L3_GATES)
+	veilkit eval $(DEMO_OUT)/corpus.jsonl --level 3 --salt $(GATE_SALT) --out $(DEMO_OUT)/gates/L3 $(L3_GATES)
 	@echo "L3 quality gates passed"
 
 build:

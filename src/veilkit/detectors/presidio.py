@@ -2,7 +2,7 @@
 
 Imported lazily; when ``presidio-analyzer`` is missing, :func:`detect_presidio`
 must raise :class:`PresidioUnavailableError` with an install hint
-(``pip install 'priveil[presidio]'``). Never downloads models at runtime.
+(``pip install 'veilkit[presidio]'``). Never downloads models at runtime.
 """
 
 from __future__ import annotations
@@ -10,16 +10,16 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Any
 
-from priveil.types import EntityType, Span
+from veilkit.types import EntityType, Span
 
-INSTALL_HINT = "Presidio is not installed. Install it with: pip install 'priveil[presidio]'"
+INSTALL_HINT = "Presidio is not installed. Install it with: pip install 'veilkit[presidio]'"
 
 MODEL_HINT = (
     "Presidio is installed but its spaCy model could not be loaded. "
     "Install one with: python -m spacy download en_core_web_lg"
 )
 
-#: Presidio entity names mapped onto priveil types; others are ignored.
+#: Presidio entity names mapped onto veilkit types; others are ignored.
 PRESIDIO_TYPES: dict[str, EntityType] = {
     "PERSON": EntityType.PERSON,
     "ORGANIZATION": EntityType.ORG,

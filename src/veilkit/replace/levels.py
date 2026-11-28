@@ -10,9 +10,9 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from priveil.replace.generalize import generalize_date, mask_digits, money_range
-from priveil.replace.mapping import Mapper
-from priveil.types import EntityType, Span
+from veilkit.replace.generalize import generalize_date, mask_digits, money_range
+from veilkit.replace.mapping import Mapper
+from veilkit.types import EntityType, Span
 
 LEVELS: dict[int, str] = {1: "pseudonymize", 2: "generalize", 3: "mask"}
 

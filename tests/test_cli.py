@@ -17,13 +17,13 @@ from typing import ClassVar
 
 import pytest
 
-import priveil.anonymizer
-import priveil.demo.runner
-import priveil.eval.failif
-import priveil.eval.report
-import priveil.eval.runner
-from priveil import cli
-from priveil.detectors.presidio import INSTALL_HINT, PresidioUnavailableError
+import veilkit.anonymizer
+import veilkit.demo.runner
+import veilkit.eval.failif
+import veilkit.eval.report
+import veilkit.eval.runner
+from veilkit import cli
+from veilkit.detectors.presidio import INSTALL_HINT, PresidioUnavailableError
 
 
 class FakeAnonymizer:
@@ -53,7 +53,7 @@ class FakeAnonymizer:
 @pytest.fixture
 def fake_anonymizer(monkeypatch):
     FakeAnonymizer.instances = []
-    monkeypatch.setattr(priveil.anonymizer, "Anonymizer", FakeAnonymizer)
+    monkeypatch.setattr(veilkit.anonymizer, "Anonymizer", FakeAnonymizer)
     return FakeAnonymizer
 
 
@@ -145,7 +145,7 @@ def test_run_mapping_out_writes_key_with_loud_warning(tmp_path, fake_anonymizer,
 def test_run_missing_input_is_exit_2(tmp_path, fake_anonymizer, capsys):
     code = cli.main(["run", str(tmp_path / "nope.jsonl"), "-o", str(tmp_path / "o.jsonl")])
     assert code == 2
-    assert "priveil: error:" in capsys.readouterr().err
+    assert "veilkit: error:" in capsys.readouterr().err
 
 
 def test_run_malformed_jsonl_is_exit_2(tmp_path, fake_anonymizer, capsys):
@@ -173,14 +173,14 @@ def test_presidio_missing_gives_install_hint_exit_2(tmp_path, monkeypatch, capsy
         def anonymize(self, text):
             raise PresidioUnavailableError(INSTALL_HINT)
 
-    monkeypatch.setattr(priveil.anonymizer, "Anonymizer", NoPresidio)
+    monkeypatch.setattr(veilkit.anonymizer, "Anonymizer", NoPresidio)
     src = tmp_path / "in.txt"
     src.write_text("hello")
 
     code = cli.main(["run", str(src), "-o", str(tmp_path / "o.txt"), "--detector", "presidio"])
 
     assert code == 2
-    assert "pip install 'priveil[presidio]'" in capsys.readouterr().err
+    assert "pip install 'veilkit[presidio]'" in capsys.readouterr().err
 
 
 def test_not_implemented_is_exit_1(tmp_path, monkeypatch, capsys):
@@ -188,7 +188,7 @@ def test_not_implemented_is_exit_1(tmp_path, monkeypatch, capsys):
         def __init__(self, *a, **kw):
             raise NotImplementedError("Anonymizer")
 
-    monkeypatch.setattr(priveil.anonymizer, "Anonymizer", Stub)
+    monkeypatch.setattr(veilkit.anonymizer, "Anonymizer", Stub)
     src = tmp_path / "in.txt"
     src.write_text("hello")
     assert cli.main(["run", str(src), "-o", str(tmp_path / "o.txt")]) == 1
@@ -252,10 +252,10 @@ def fake_eval(monkeypatch):
         (out / "report.html").write_text("<!doctype html><title>report</title>")
         return out / "report.json", out / "report.html"
 
-    monkeypatch.setattr(priveil.eval.runner, "run_eval", run_eval)
-    monkeypatch.setattr(priveil.eval.report, "write_report", write_report)
-    monkeypatch.setattr(priveil.eval.failif, "parse_fail_if", _simple_fail_if)
-    monkeypatch.setattr(priveil.eval.failif, "check_fail_if", _simple_check)
+    monkeypatch.setattr(veilkit.eval.runner, "run_eval", run_eval)
+    monkeypatch.setattr(veilkit.eval.report, "write_report", write_report)
+    monkeypatch.setattr(veilkit.eval.failif, "parse_fail_if", _simple_fail_if)
+    monkeypatch.setattr(veilkit.eval.failif, "check_fail_if", _simple_check)
     return calls
 
 
@@ -379,7 +379,7 @@ def test_demo_calls_run_demo(tmp_path, monkeypatch, capsys):
         seen["out"] = out_dir
         return {}
 
-    monkeypatch.setattr(priveil.demo.runner, "run_demo", run_demo)
+    monkeypatch.setattr(veilkit.demo.runner, "run_demo", run_demo)
     assert cli.main(["demo", "--out", str(tmp_path / "d")]) == 0
     assert seen["out"] == str(tmp_path / "d")
     assert str(tmp_path / "d") in capsys.readouterr().out

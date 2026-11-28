@@ -12,7 +12,7 @@ import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 
-from priveil.detectors._words import (
+from veilkit.detectors._words import (
     COMMON_WORDS,
     NON_ORG_LABELS,
     NON_PERSON_HANDLES,
@@ -20,9 +20,9 @@ from priveil.detectors._words import (
     ROLE_WORDS,
     WEBMAIL_LABELS,
 )
-from priveil.detectors.names import is_first_name
-from priveil.detectors.regex import EMAIL_RE, HANDLE_RE
-from priveil.types import EntityType, Span
+from veilkit.detectors.names import is_first_name
+from veilkit.detectors.regex import EMAIL_RE, HANDLE_RE
+from veilkit.types import EntityType, Span
 
 
 @dataclass

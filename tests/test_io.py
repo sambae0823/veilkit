@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from priveil.io import format_records, read_records, write_records
+from veilkit.io import format_records, read_records, write_records
 
 
 def test_read_jsonl_preserves_other_keys(tmp_path):

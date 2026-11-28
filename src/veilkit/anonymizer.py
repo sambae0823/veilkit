@@ -5,12 +5,12 @@ from __future__ import annotations
 from collections.abc import Iterable, Sequence
 from pathlib import Path
 
-from priveil.detectors import DETECTORS, detect
-from priveil.detectors.gazetteer import load_gazetteer
-from priveil.detectors.learn import LearnedTerms, learn_from_corpus
-from priveil.replace.levels import LEVELS, apply_level
-from priveil.replace.mapping import Mapper
-from priveil.types import EntityType, Span
+from veilkit.detectors import DETECTORS, detect
+from veilkit.detectors.gazetteer import load_gazetteer
+from veilkit.detectors.learn import LearnedTerms, learn_from_corpus
+from veilkit.replace.levels import LEVELS, apply_level
+from veilkit.replace.mapping import Mapper
+from veilkit.types import EntityType, Span
 
 #: A gazetteer argument: a path to a gazetteer file, or pre-parsed pairs.
 GazetteerArg = str | Path | Sequence[tuple[EntityType, str]] | None
@@ -53,7 +53,7 @@ class Anonymizer:
         if detector not in DETECTORS:
             raise ValueError(f"unknown detector {detector!r} (expected one of {DETECTORS})")
         if detector == "presidio":
-            from priveil.detectors.presidio import ensure_presidio
+            from veilkit.detectors.presidio import ensure_presidio
 
             ensure_presidio()
         self.level = level

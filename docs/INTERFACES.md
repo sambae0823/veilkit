@@ -1,4 +1,4 @@
-# priveil v0.1: Module Interfaces
+# veilkit v0.1: Module Interfaces
 
 This is the contract the parallel v0.1 tasks code against. The signatures
 below are fixed. Change one only in coordination with every task that uses
@@ -22,7 +22,7 @@ Rules for every task:
   change. A task may only extend a recipe.
 - Runtime dependencies stay at `faker` only.
 - Nothing may make network calls at runtime.
-- All paths below are relative to `src/priveil/`.
+- All paths below are relative to `src/veilkit/`.
 
 ## Shared data model (implemented): `types.py`
 
@@ -113,7 +113,7 @@ LEVELS = {1: "pseudonymize", 2: "generalize", 3: "mask"}
 def apply_level(text, spans, level, mapper) -> str
 ```
 
-`anonymizer.py` (re-exported from `priveil`)
+`anonymizer.py` (re-exported from `veilkit`)
 ```python
 class Anonymizer:
     def __init__(self, level=1, salt=None, gazetteer=None, detector="regex")

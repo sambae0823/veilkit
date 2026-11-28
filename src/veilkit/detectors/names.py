@@ -13,8 +13,8 @@ import re
 from collections.abc import Iterable
 from functools import lru_cache
 
-from priveil.detectors._words import COMMON_WORDS, SURNAME_WORDS
-from priveil.types import EntityType, Span
+from veilkit.detectors._words import COMMON_WORDS, SURNAME_WORDS
+from veilkit.types import EntityType, Span
 
 #: Faker person-provider locales whose first-name lists form the dictionary.
 #: Latin-script locales only; the generic ``en`` list is left out because it

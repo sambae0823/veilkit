@@ -1,4 +1,4 @@
-# priveil
+# veilkit
 
 > Fake text at a privacy level you choose, with a report that measures how private it really is.
 
@@ -7,7 +7,7 @@ source. Interfaces may change before 1.0. The definition of done for v0.1 is
 [`docs/ACCEPTANCE.md`](docs/ACCEPTANCE.md) and the design notes are in
 [`docs/DESIGN.md`](docs/DESIGN.md).
 
-priveil is a local-first Python CLI and library. It turns sensitive text
+veilkit is a local-first Python CLI and library. It turns sensitive text
 (support tickets, chat messages, emails, docs) into fake text at a chosen
 **privacy level**, and every evaluation run comes with a **measured** privacy
 report: how many planted fake secrets survived, how many labeled values
@@ -22,21 +22,21 @@ guarantee.
 ## 30-second quickstart
 
 ```console
-$ git clone <this repo> priveil && cd priveil
+$ git clone <this repo> veilkit && cd veilkit
 $ python -m venv .venv && . .venv/bin/activate
 $ pip install -e .
 
 $ echo 'Hi, Dana Kim here (dana.kim@globex.example, 555-0142). Refund $1,200 by Nov 24, 2025.' \
-    | priveil run - -o - --level 1 --salt demo
-$ priveil run tickets.jsonl -o tickets.fake.jsonl --level 2      # field "text" by default
-$ priveil eval tickets.jsonl --level 1 --out report/ --fail-if "leak_rate_EMAIL>0"
-$ priveil demo --out demo_out                                    # synthetic corpus + L1–L3 reports
+    | veilkit run - -o - --level 1 --salt demo
+$ veilkit run tickets.jsonl -o tickets.fake.jsonl --level 2      # field "text" by default
+$ veilkit eval tickets.jsonl --level 1 --out report/ --fail-if "leak_rate_EMAIL>0"
+$ veilkit demo --out demo_out                                    # synthetic corpus + L1–L3 reports
 ```
 
 From Python:
 
 ```python
-from priveil import Anonymizer, anonymize
+from veilkit import Anonymizer, anonymize
 
 anonymize("Mail dana.kim@globex.example", level=3)   # -> "Mail [EMAIL_1]"
 
@@ -71,31 +71,31 @@ HANDLE, CUSTOM, DATE, MONEY, NUMBER_ID`, using:
   and handles in the same input, kept in memory only;
 - a **gazetteer** (`--gazetteer FILE`, one term per line or `TYPE<TAB>term`)
   for codenames, customer names and internal terms;
-- optionally **Presidio** (`pip install 'priveil[presidio]'`, then
+- optionally **Presidio** (`pip install 'veilkit[presidio]'`, then
   `--detector presidio`), merged with the regex results.
 
 ## CLI
 
 ```text
-priveil run  INPUT -o OUTPUT [--level 1|2|3] [--field text] [--gazetteer F]
+veilkit run  INPUT -o OUTPUT [--level 1|2|3] [--field text] [--gazetteer F]
                              [--salt S] [--detector regex|presidio] [--mapping-out F]
-priveil eval INPUT [--level 1|2|3] [--field text] [--gazetteer F] [--salt S]
+veilkit eval INPUT [--level 1|2|3] [--field text] [--gazetteer F] [--salt S]
                    [--detector regex|presidio] [--canaries-per-record N]
                    [--out DIR] [--fail-if "metric>value"]... [--show-examples]
-priveil demo [--out DIR]
-priveil --version
+veilkit demo [--out DIR]
+veilkit --version
 ```
 
 - `INPUT` is a `.jsonl` file (text under `--field`, other keys kept), any
   other file (the whole file is one document), or `-` for stdin. Output
   mirrors the input; `-o -` writes to stdout.
 - `--mapping-out` writes the original→fake map. **That file is a
-  re-identification key**: priveil warns loudly, writes it owner-readable
+  re-identification key**: veilkit warns loudly, writes it owner-readable
   only, and never writes it unless asked.
 - `--fail-if` takes any key of `report.json["summary"]` and is repeatable,
-  which makes `priveil eval` usable as a CI gate.
+  which makes `veilkit eval` usable as a CI gate.
 - `--show-examples` adds before/after examples to the report. Those contain
-  **original text**, so priveil prints a warning; leave it off for reports
+  **original text**, so veilkit prints a warning; leave it off for reports
   you share.
 
 Exit codes: `0` ok · `1` a `--fail-if` check was violated · `2` usage, I/O or
@@ -103,14 +103,14 @@ value error, or the Presidio extra is missing.
 
 ## The privacy report
 
-`priveil eval` plants fake secrets ("canaries") into copies of your records,
+`veilkit eval` plants fake secrets ("canaries") into copies of your records,
 anonymizes them, and measures what got through. It writes `report.json` and a
 single self-contained `report.html` (summary tiles, per-type tables, a canary
 table, and a "What this does NOT guarantee" box), and prints a short summary.
 
 ### Measured on the demo corpus
 
-These numbers are copied from an actual `priveil demo` run (priveil 0.1.0).
+These numbers are copied from an actual `veilkit demo` run (veilkit 0.1.0).
 They are **measured on the synthetic demo corpus**: 300 fixed-seed, labeled
 support tickets, Slack messages and emails, with 300 planted canaries (one per
 record) and the demo's fixed salt. They are not a guarantee, and your data
@@ -132,8 +132,8 @@ can be used with `--fail-if`.
 | `recall_PERSON` | labeled person names detected | 0.930 | 0.930 | 0.930 |
 | `false_positive_rate` | detected spans matching no label | 0.000 | 0.000 | 0.000 |
 | `consistency` | values that always get the same replacement | 1.000 | 1.000 | 1.000 |
-| `text_retention` | token-level similarity to the original | 0.797 | 0.737 | 0.540 |
-| `length_ratio` | mean output length / input length | 1.041 | 1.043 | 0.897 |
+| `text_retention` | token-level similarity to the original | 0.799 | 0.738 | 0.540 |
+| `length_ratio` | mean output length / input length | 1.020 | 1.022 | 0.897 |
 
 How to read it:
 
@@ -161,7 +161,7 @@ put in a gazetteer are exactly what a dictionary-and-regex detector misses.
 
 ## Limitations
 
-Read this before using priveil on anything that matters.
+Read this before using veilkit on anything that matters.
 
 - **No NER without Presidio.** The default backend is regex plus a name
   dictionary plus corpus learning. It has no statistical named-entity
@@ -174,7 +174,7 @@ Read this before using priveil on anything that matters.
 - **Measured, not guaranteed.** Every number in the report is measured on the
   input you gave it, with the canaries it planted. A good score on one corpus
   says nothing certain about another.
-- **No compliance claim.** priveil does not make data GDPR- or
+- **No compliance claim.** veilkit does not make data GDPR- or
   HIPAA-compliant, and using it is not a substitute for your own legal and
   security review.
 - **Context can still identify people.** Job titles, rare events, writing

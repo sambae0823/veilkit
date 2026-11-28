@@ -3,7 +3,7 @@ requires = ["hatchling>=1.18"]
 build-backend = "hatchling.build"
 
 [project]
-name = "priveil"
+name = "veilkit"
 version = "0.1.0"
 description = "Local-first text anonymization at a chosen privacy level, with a measured privacy report."
 readme = "README.md"
@@ -32,14 +32,14 @@ presidio = ["presidio-analyzer"]
 dev = ["pytest", "ruff", "build"]
 
 [project.scripts]
-priveil = "priveil.cli:main"
+veilkit = "veilkit.cli:main"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/priveil"]
+packages = ["src/veilkit"]
 
 [tool.hatch.build.targets.sdist]
 include = [
-    "src/priveil",
+    "src/veilkit",
     "tests",
     "docs",
     "README.md",

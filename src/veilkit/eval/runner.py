@@ -1,11 +1,11 @@
 """Evaluation orchestration (owner: eval).
 
-:func:`run_eval` runs two passes with :class:`priveil.Anonymizer`:
+:func:`run_eval` runs two passes with :class:`veilkit.Anonymizer`:
 
 1. **Clean pass** on the records as given: labeled metrics (when records carry
    gold ``entities``), utility and consistency.
 2. **Canary pass** on copies of the records with planted fake secrets
-   (:mod:`priveil.eval.canaries`): survival per canary kind.
+   (:mod:`veilkit.eval.canaries`): survival per canary kind.
 
 Summary metric names
 --------------------
@@ -54,11 +54,11 @@ from collections import Counter
 from collections.abc import Sequence
 from pathlib import Path
 
-from priveil import __version__
-from priveil.anonymizer import Anonymizer
-from priveil.eval import canaries as canary_mod
-from priveil.eval import metrics
-from priveil.types import STRUCTURED_TYPES
+from veilkit import __version__
+from veilkit.anonymizer import Anonymizer
+from veilkit.eval import canaries as canary_mod
+from veilkit.eval import metrics
+from veilkit.types import STRUCTURED_TYPES
 
 LEVEL_NAMES = {1: "pseudonymize", 2: "generalize", 3: "mask"}
 
@@ -108,7 +108,7 @@ def _gazetteer_terms(gazetteer: object) -> set[str]:
     if gazetteer is None:
         return set()
     if isinstance(gazetteer, (str, Path)):
-        from priveil.detectors.gazetteer import load_gazetteer
+        from veilkit.detectors.gazetteer import load_gazetteer
 
         pairs = load_gazetteer(gazetteer)
     else:
@@ -274,7 +274,7 @@ def run_eval(
     )
 
     report: dict = {
-        "tool": "priveil",
+        "tool": "veilkit",
         "version": __version__,
         "level": level,
         "level_name": LEVEL_NAMES.get(level, str(level)),

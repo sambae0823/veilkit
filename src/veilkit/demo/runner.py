@@ -15,21 +15,21 @@ from collections import Counter
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from priveil.demo.corpus import DEFAULT_SEED, generate_corpus
-from priveil.demo.names import RARE_FIRST_NAMES
-from priveil.eval import report as eval_report
-from priveil.eval import runner as eval_runner
-from priveil.io import write_records
+from veilkit.demo.corpus import DEFAULT_SEED, generate_corpus
+from veilkit.demo.names import RARE_FIRST_NAMES
+from veilkit.eval import report as eval_report
+from veilkit.eval import runner as eval_runner
+from veilkit.io import write_records
 
 LEVELS: tuple[int, ...] = (1, 2, 3)
 LEVEL_NAMES = {1: "pseudonymize", 2: "generalize", 3: "mask"}
 
 #: Fixed salt so the demo output is reproducible run to run. It keys only the
 #: fake values of a synthetic corpus, so publishing it reveals nothing.
-DEMO_SALT = "priveil-demo"
+DEMO_SALT = "veilkit-demo"
 
 #: Headline metrics for the chart: (label, report.json summary key, lower is
-#: better). Keys are the exact names written by :func:`priveil.eval.runner.run_eval`.
+#: better). Keys are the exact names written by :func:`veilkit.eval.runner.run_eval`.
 #: ``leak_rate`` excludes the types a level keeps on purpose (DATE and MONEY at L1).
 HEADLINES: tuple[tuple[str, str, bool], ...] = (
     ("Leak rate", "leak_rate", True),
@@ -270,12 +270,12 @@ def render_index(reports: Mapping[int, Mapping], corpus: Sequence[Mapping]) -> s
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>priveil demo</title>
+<title>veilkit demo</title>
 <style>{_CSS}</style>
 </head>
 <body>
 <main>
-<h1>priveil demo: privacy levels compared</h1>
+<h1>veilkit demo: privacy levels compared</h1>
 <p class="muted">Measured on a synthetic, fixed-seed corpus of {stats["records"]} records
 ({kinds}). Every value in it is fake and drawn from reserved test ranges.</p>
 <div class="levels">{level_cards}</div>

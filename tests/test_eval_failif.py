@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from priveil.eval.failif import OPERATORS, check_fail_if, parse_fail_if
+from veilkit.eval.failif import OPERATORS, check_fail_if, parse_fail_if
 
 
 @pytest.mark.parametrize(

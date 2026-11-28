@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from priveil.eval.metrics import (
+from veilkit.eval.metrics import (
     align_replacements,
     consistency,
     detection_metrics,
@@ -12,7 +12,7 @@ from priveil.eval.metrics import (
     length_ratio,
     text_retention,
 )
-from priveil.types import EntityType, Span
+from veilkit.types import EntityType, Span
 
 TEXT = "Ask Dana Kim or Lee Park at dana.kim@globex.example today."
 

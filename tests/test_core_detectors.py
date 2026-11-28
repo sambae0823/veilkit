@@ -7,16 +7,16 @@ import itertools
 
 import pytest
 
-from priveil.detectors import detect
-from priveil.detectors.gazetteer import detect_gazetteer, load_gazetteer
-from priveil.detectors.learn import LearnedTerms, detect_learned, learn_from_corpus
-from priveil.detectors.names import detect_names, first_name_dictionary
-from priveil.detectors.overlap import resolve_overlaps
-from priveil.detectors.presidio import INSTALL_HINT, PresidioUnavailableError, detect_presidio
-from priveil.detectors.regex import detect_regex
-from priveil.luhn import luhn_valid
-from priveil.types import EntityType as T
-from priveil.types import Span
+from veilkit.detectors import detect
+from veilkit.detectors.gazetteer import detect_gazetteer, load_gazetteer
+from veilkit.detectors.learn import LearnedTerms, detect_learned, learn_from_corpus
+from veilkit.detectors.names import detect_names, first_name_dictionary
+from veilkit.detectors.overlap import resolve_overlaps
+from veilkit.detectors.presidio import INSTALL_HINT, PresidioUnavailableError, detect_presidio
+from veilkit.detectors.regex import detect_regex
+from veilkit.luhn import luhn_valid
+from veilkit.types import EntityType as T
+from veilkit.types import Span
 
 
 def found(text: str, etype: T) -> list[str]:
@@ -268,11 +268,11 @@ def test_gazetteer_unknown_type(tmp_path):
     importlib.util.find_spec("presidio_analyzer") is not None, reason="presidio installed"
 )
 def test_presidio_missing_gives_install_hint():
-    with pytest.raises(PresidioUnavailableError, match=r"pip install 'priveil\[presidio\]'"):
+    with pytest.raises(PresidioUnavailableError, match=r"pip install 'veilkit\[presidio\]'"):
         detect_presidio("Dana Kim")
     with pytest.raises(PresidioUnavailableError):
         detect("Dana Kim", detector="presidio")
-    assert "priveil[presidio]" in INSTALL_HINT
+    assert "veilkit[presidio]" in INSTALL_HINT
 
 
 def test_unknown_detector():

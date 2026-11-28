@@ -16,12 +16,12 @@ import re
 import secrets
 from collections.abc import Callable
 
-from priveil.detectors._words import CORP_SUFFIXES, ROLE_WORDS, words
-from priveil.detectors.learn import org_label
-from priveil.detectors.names import is_first_name
-from priveil.replace import fakes
-from priveil.replace.generalize import generalize_date, money_range
-from priveil.types import EntityType
+from veilkit.detectors._words import CORP_SUFFIXES, ROLE_WORDS, words
+from veilkit.detectors.learn import org_label
+from veilkit.detectors.names import is_first_name
+from veilkit.replace import fakes
+from veilkit.replace.generalize import generalize_date, money_range
+from veilkit.types import EntityType
 
 #: Random seeds tried before probing consecutive seeds for a free fake.
 _RANDOM_ATTEMPTS = 32

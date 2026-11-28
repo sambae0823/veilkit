@@ -4,7 +4,7 @@ from collections.abc import Mapping
 import pytest
 from faker.config import AVAILABLE_LOCALES
 
-from priveil.demo.names import COMMON_FIRST_NAMES, LAST_NAMES, RARE_FIRST_NAMES
+from veilkit.demo.names import COMMON_FIRST_NAMES, LAST_NAMES, RARE_FIRST_NAMES
 
 
 def _faker_first_names() -> set[str]:

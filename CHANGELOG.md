@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- Renamed from priveil to veilkit: the distribution, the import package
+  (`veilkit`), the CLI command (`veilkit`) and the `veilkit[presidio]` extra.
+
 ## [0.1.0] - Pre-release
 
 First pre-release. Not yet published to PyPI.
@@ -17,16 +21,16 @@ First pre-release. Not yet published to PyPI.
   API_KEY, HANDLE, CUSTOM, DATE, MONEY, NUMBER_ID` with regex detectors, a
   first-name dictionary with honorific cues, corpus learning from email
   addresses and handles, gazetteer files, and an optional Presidio backend
-  (`priveil[presidio]`).
+  (`veilkit[presidio]`).
 - Consistent, salted replacement: names map token by token across full
   names, first names, handles and email addresses; case style is preserved;
   all fakes come from reserved ranges.
-- `priveil eval`: canary insertion and survival, labeled recall, false
+- `veilkit eval`: canary insertion and survival, labeled recall, false
   positives and leak rate, utility metrics, `report.json` and a
   self-contained `report.html`, and `--fail-if` gates.
-- `priveil demo`: a fixed-seed synthetic corpus of about 300 records with
+- `veilkit demo`: a fixed-seed synthetic corpus of about 300 records with
   reports at L1, L2 and L3 and a comparison page.
-- `priveil run` for `.jsonl`, plain-text and stdin input, with an opt-in
+- `veilkit run` for `.jsonl`, plain-text and stdin input, with an opt-in
   `--mapping-out` re-identification key (written owner-readable only, with a
   warning).
 - Python API: `anonymize()` and `Anonymizer`.

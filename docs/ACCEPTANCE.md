@@ -1,4 +1,4 @@
-# priveil v0.1: Acceptance Criteria
+# veilkit v0.1: Acceptance Criteria
 
 > **v0.2 note:** see [v0.2 changes](#v02-changes) at the end of this file; it amends the v0.1 spec below.
 
@@ -6,7 +6,7 @@ This file is the definition of done for v0.1. Work is complete only when
 **every box below is true** and `make verify` exits 0 on `main`.
 
 ## Product in one sentence
-`priveil` is a local-first Python CLI and library. It turns sensitive text
+`veilkit` is a local-first Python CLI and library. It turns sensitive text
 (tickets, chat messages, emails, docs) into fake text at a chosen
 **privacy level**. Every run comes with a **measured privacy report**, never an
 unearned promise.
@@ -27,7 +27,7 @@ unearned promise.
 5. **The report must not contain original sensitive text by default.**
    Before/after examples are opt-in (`--show-examples`) and print a warning.
 6. Python ≥ 3.10. Runtime dependency: `faker` only. Presidio is an optional
-   extra (`priveil[presidio]`). Apache-2.0 license.
+   extra (`veilkit[presidio]`). Apache-2.0 license.
 
 ## Levels (v0.1 implements L1–L3)
 | Level | Name | Behavior |
@@ -79,7 +79,7 @@ API_KEY, HANDLE, CUSTOM, DATE, MONEY, NUMBER_ID`.
   warning that it is a re-identification key. It is off by default.
 
 ## Evaluation and the privacy report
-`priveil eval INPUT --level N` must:
+`veilkit eval INPUT --level N` must:
 1. **Canaries:** insert fake secrets into copies of the records (default: 1
    per record, configurable). There is one canary per type: EMAIL, PHONE, SSN,
    CREDIT_CARD, IP_ADDRESS, API_KEY, URL, PERSON_COMMON (in the dictionary),
@@ -110,7 +110,7 @@ API_KEY, HANDLE, CUSTOM, DATE, MONEY, NUMBER_ID`.
    names are the keys of `report.json["summary"]`.
 
 ## Demo corpus
-`priveil demo --out DIR` generates a reproducible (fixed-seed) labeled corpus
+`veilkit demo --out DIR` generates a reproducible (fixed-seed) labeled corpus
 of about 300 records: support tickets, Slack messages and emails for the
 fictional companies of "Acme".
 - Names come from a curated list that **is not** the detector dictionary, and
@@ -119,13 +119,13 @@ fictional companies of "Acme".
   `index.html` that compares the levels (chart).
 
 ## CLI
-- `priveil run INPUT -o OUTPUT [--level 1|2|3] [--field text] [--gazetteer F] [--salt S] [--detector regex|presidio] [--mapping-out F]`
+- `veilkit run INPUT -o OUTPUT [--level 1|2|3] [--field text] [--gazetteer F] [--salt S] [--detector regex|presidio] [--mapping-out F]`
   - Input is `.jsonl` (field `text` by default), `.txt` (the whole file is one
     document) or `-` for stdin.
-- `priveil eval …` (as above)
-- `priveil demo --out DIR`
-- `priveil --version`
-- Python API: `from priveil import anonymize`, then
+- `veilkit eval …` (as above)
+- `veilkit demo --out DIR`
+- `veilkit --version`
+- Python API: `from veilkit import anonymize`, then
   `anonymize(text, level=1, salt=None, gazetteer=None) -> str`, plus an
   `Anonymizer` class for corpora.
 
@@ -134,7 +134,7 @@ fictional companies of "Acme".
 - [ ] `pytest` passes, with unit tests for every detector, Luhn, overlap
       resolution, consistent mapping (name ↔ email ↔ handle), every level,
       the canary survival logic, `--fail-if` parsing, and a CLI smoke test
-- [ ] `priveil demo` runs. On the demo corpus at **L1**:
+- [ ] `veilkit demo` runs. On the demo corpus at **L1**:
   - leak rate = 0 for EMAIL, PHONE, SSN, CREDIT_CARD, IP_ADDRESS, API_KEY, URL, HANDLE
   - canary survival = 0 for the same types
   - PERSON leak rate ≤ 0.10
@@ -146,8 +146,8 @@ fictional companies of "Acme".
 - [ ] The wheel builds (`python -m build` or `uv build`)
 
 ## Repo deliverables
-- `pyproject.toml` (hatchling, `priveil` console script)
-- `src/priveil/` package
+- `pyproject.toml` (hatchling, `veilkit` console script)
+- `src/veilkit/` package
 - `tests/`
 - `Makefile` (`install`, `lint`, `test`, `demo`, `verify`)
 - `.github/workflows/ci.yml` (3.10–3.13 matrix running `make verify`)
@@ -178,10 +178,11 @@ every box in this section **and** every still-applicable v0.1 box is true and
       `veilkit demo`, `veilkit --version`).
 - [ ] All docs, tests, CI, `Makefile`, `README.md` and `CHANGELOG.md` use the
       new name.
-- [ ] No `priveil` string remains anywhere in the repo, except a note in
-      `CHANGELOG.md` recording the rename.
+- [ ] No occurrence of the previous project name remains anywhere in the
+      repo (case-insensitive), except the rename note in `CHANGELOG.md`. A
+      test enforces this.
 - [ ] All v0.2 deliverables (the "Repo deliverables" and "CLI" sections above)
-      use the new names in place of `priveil`.
+      use the new names.
 
 ### 2. L1 changes dates and money (they must not be kept)
 This **supersedes** the v0.1 L1 row "Dates and amounts are kept". L2 and L3
@@ -190,10 +191,12 @@ behavior is otherwise unchanged.
       across the whole corpus, so intervals between dates are preserved.
 - [ ] Shifted dates are rendered in the **original format** of each date.
 - [ ] The date shift is deterministic per salt (same salt → same offset).
+- [ ] The L1 date offset is **never 0 days**, for any salt.
 - [ ] **Money at L1** is replaced consistently: the same value → the same fake.
 - [ ] The fake amount applies a per-salt jitter of about ±15%.
 - [ ] The fake amount keeps the currency symbol or code, the separators and
       the decimal precision of the original.
+- [ ] A fake money value **never equals** the original value.
 - [ ] The L1 quality gates include `leak_rate_DATE = 0` and
       `leak_rate_MONEY = 0` (see "Quality gates (v0.2)").
 
@@ -242,4 +245,9 @@ Standalone org names with no email domain must be detected (e.g. in
       renamed `veilkit` commands).
 - [ ] On the demo corpus at **L1**: `leak_rate_DATE = 0` and
       `leak_rate_MONEY = 0`, enforced by `make verify`.
+- [ ] On the demo corpus (which now includes standalone org mentions) at
+      **L1 and L3**: `leak_rate_ORG ≤ 0.10`, enforced by `make verify`.
+- [ ] `ORG_STANDALONE` canary survival is reported, but not gated.
+- [ ] `false_positive_rate ≤ 0.05` is still gated, so org detection must not
+      over-flag capitalized words.
 - [ ] README numbers are real numbers from the actual v0.2 demo run.
