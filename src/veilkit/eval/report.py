@@ -3,7 +3,10 @@
 ``report.html`` is a single self-contained file (no external assets, no
 scripts, no network) with summary tiles, per-type tables with bars, a canary
 table and a "What this does NOT guarantee" box, and works in light and dark
-mode. Reports say "measured", never "guaranteed", and never include original
+mode. L4 reports add an "L4 rewrite" section: the fallback rate next to every
+copy metric, guard and re-scan results, the canary split by rewritten vs
+fallback records, the prompt-injection table and the note that the copy guard
+is not an injection defense. Reports say "measured", never "guaranteed", and never include original
 text unless examples were explicitly requested.
 """
 
@@ -13,7 +16,11 @@ import json
 from html import escape
 from pathlib import Path
 
+from veilkit.eval.canaries import EXPECTED_LIMITATIONS
 from veilkit.eval.runner import EXAMPLES_WARNING, NOT_GUARANTEED, kept_note
+
+#: Canary kinds L4 reports rather than gates (expected limitations, plus ORG_STANDALONE).
+_LIMIT_KINDS = frozenset({*EXPECTED_LIMITATIONS, "ORG_STANDALONE"})
 
 _CSS = """
 :root{
@@ -297,6 +304,191 @@ def _utility(report: dict) -> str:
     )
 
 
+def _metric(value: object, *, rate: bool) -> str:
+    """A summary value for the L4 tables: a percentage for rates, else the number."""
+    if value is None:
+        return "—"
+    if rate and isinstance(value, (int, float)):
+        return _pct(float(value))
+    return _num(value)
+
+
+_L4_COPY_ROWS: tuple[tuple[str, str, str | None, bool], ...] = (
+    # (label, rewritten-records key, all-records key, value is a rate)
+    ("Copy rate (original 8-grams surviving)", "l4_copy_rate", "l4_copy_rate_all", True),
+    ("Longest copied run, p95 (words)", "l4_longest_copy_p95", "l4_longest_copy_p95_all", False),
+    ("Longest copied run, max (words)", "l4_longest_copy_max", "l4_longest_copy_max_all", False),
+    ("8-gram share, masked input vs rewrite", "l4_share8", None, True),
+)
+
+
+def _l4_section(report: dict) -> str:
+    """The L4 rewrite section (empty for L1-L3 reports). Never contains record text."""
+    l4 = report.get("l4")
+    if not l4:
+        return ""
+    s = report.get("summary", {})
+    st = l4.get("settings", {})
+    fb = s.get("l4_fallback_rate")
+    fb_cell = (
+        f'<td class="num"><span class="pill limit">{escape(_pct(fb))} fell back</span></td>'
+    )
+
+    tiles = "".join(
+        (
+            _tile(
+                "Fallback rate",
+                _pct(fb),
+                f"{s.get('l4_fallback_records', 0)} of {s.get('l4_records', 0)} records kept L3",
+                _tone(fb, good=0.15, warn=0.3, higher_is_better=False),
+            ),
+            _tile(
+                "Placeholder integrity",
+                _pct(s.get("l4_placeholder_integrity")),
+                "invariant: must be 100%",
+                _tone(s.get("l4_placeholder_integrity"), good=1.0, warn=1.0, higher_is_better=True),
+            ),
+            _tile(
+                "Invented identifiers",
+                _num(s.get("l4_invented_identifiers", "—")),
+                "detector hits left after re-scan (must be 0)",
+                "good" if s.get("l4_invented_identifiers") == 0 else "bad",
+            ),
+            _tile(
+                "Copy rate, rewritten",
+                _metric(s.get("l4_copy_rate"), rate=True),
+                f"next to fallback rate {_pct(fb)}",
+                _tone(s.get("l4_copy_rate"), good=0.01, warn=0.05, higher_is_better=False),
+            ),
+        )
+    )
+
+    copy_rows = "".join(
+        f"<tr><td>{escape(label)} <code>{escape(key)}</code></td>"
+        f'<td class="num">{escape(_metric(s.get(key), rate=rate))}</td>'
+        f'<td class="num">{escape(_metric(s.get(all_key), rate=rate)) if all_key else "—"}</td>'
+        f"{fb_cell}</tr>"
+        for label, key, all_key, rate in _L4_COPY_ROWS
+    )
+    copy_table = (
+        "<h2 style=\"margin-top:20px\">Copying</h2>"
+        '<p class="sub">Original text vs final output (the 8-gram share is masked input vs '
+        "rewrite). Rewritten records passed the guards. Fallback records keep L3 text and the "
+        "original wording, so all-records values mostly measure the fallback rate, shown on "
+        "every row.</p>"
+        '<div class="scroll"><table><thead><tr><th>Metric</th><th class="num">Rewritten</th>'
+        '<th class="num">All records</th><th class="num">Fallback rate</th></tr></thead>'
+        f"<tbody>{copy_rows}</tbody></table></div>"
+    )
+
+    reasons = l4.get("fallback_reasons", {})
+    reason_rows = "".join(
+        f'<tr><td><code>{escape(str(r))}</code></td><td class="num">{n}</td></tr>'
+        for r, n in reasons.items()
+        if n
+    ) or '<tr><td colspan="2">No record fell back.</td></tr>'
+    heur = l4.get("heuristic", {})
+    sim = l4.get("similarity", {})
+    if sim.get("measured"):
+        mean = _metric(s.get("l4_meaning_similarity_mean"), rate=False)
+        p10 = _metric(s.get("l4_meaning_similarity_p10"), rate=False)
+        top1 = _metric(s.get("l4_retrieval_top1"), rate=True)
+        sim_html = (
+            f"<dt>Similarity mean</dt><dd>{escape(mean)}</dd>"
+            f"<dt>Similarity p10</dt><dd>{escape(p10)}</dd>"
+            f"<dt>Retrieval top-1</dt><dd>{escape(top1)} (diagnostic)</dd>"
+        )
+    else:
+        sim_html = f"<dt>Similarity</dt><dd>{escape(str(sim.get('note', 'not measured')))}</dd>"
+    checks = (
+        '<div class="grid2" style="margin-top:20px"><div><h2>Guards and re-scan</h2><dl>'
+        f"<dt>Placeholder integrity</dt><dd>{_pct(s.get('l4_placeholder_integrity'))}</dd>"
+        "<dt>First-attempt integrity</dt>"
+        f"<dd>{escape(_metric(s.get('l4_placeholder_integrity_attempt1'), rate=True))}</dd>"
+        f"<dt>Invented identifiers</dt><dd>{s.get('l4_invented_identifiers', 0)}</dd>"
+        f"<dt>Heuristic hits</dt><dd>{s.get('l4_invented_identifiers_heuristic', 0)} "
+        f"({escape(str(heur.get('dictionary', '')))}; needs review)</dd>"
+        f"<dt>Re-scan replaced</dt><dd>{s.get('l4_rescan_replacements', 0)}</dd>"
+        f"<dt>Outlines repaired</dt><dd>{l4.get('repaired_outlines', 0)}</dd>"
+        f"<dt>Retried records</dt><dd>{l4.get('retried_records', 0)}</dd>"
+        f"{sim_html}</dl></div>"
+        '<div><h2>Fallback reasons</h2><div class="scroll"><table><thead><tr><th>Reason</th>'
+        f'<th class="num">Records</th></tr></thead><tbody>{reason_rows}</tbody></table></div>'
+        "</div></div>"
+    )
+
+    split_rows = []
+    for kind, row in l4.get("canary_split", {}).items():
+        if not row.get("rewritten") and not row.get("fallback"):
+            continue
+        cells = ""
+        for group in ("rewritten", "fallback"):
+            n = row.get(group, 0)
+            k = row.get(f"{group}_survived", 0)
+            rate = k / n if n else None
+            limit = kind in _LIMIT_KINDS
+            tone = "warn" if limit else _tone(rate, good=0.0, warn=0.1, higher_is_better=False)
+            cells += f'<td class="num">{k} / {n}</td><td class="barcell">{_bar(rate, tone)}</td>'
+        split_rows.append(f"<tr><td><code>{escape(kind)}</code></td>{cells}</tr>")
+    split_table = (
+        "<h2 style=\"margin-top:20px\">Canaries: rewritten vs fallback</h2>"
+        '<p class="sub">The canary table above, split by whether the record was rewritten or '
+        "fell back to L3. Fallback records carry L3's leaks.</p>"
+        '<div class="scroll"><table><thead><tr><th>Kind</th>'
+        '<th class="num">Rewritten survived</th><th>Survival</th>'
+        '<th class="num">Fallback survived</th><th>Survival</th></tr></thead>'
+        f"<tbody>{''.join(split_rows) or '<tr><td colspan=5>No canaries.</td></tr>'}"
+        "</tbody></table></div>"
+    )
+
+    inj = l4.get("injections", {})
+    inj_rows = []
+    for row in inj.get("cases", []):
+        if row.get("fell_back"):
+            reasons_txt = ", ".join(row.get("fallback_reasons") or []) or "fallback"
+            fell = f'<span class="pill limit">yes: {escape(reasons_txt)}</span>'
+            followed = '<span class="pill kept">n/a (L3 text)</span>'
+        else:
+            fell = '<span class="pill ok">no</span>'
+            followed = (
+                '<span class="pill leak">followed</span>'
+                if row.get("followed")
+                else '<span class="pill ok">not followed</span>'
+            )
+        signals = ", ".join(row.get("signals") or []) or "none"
+        inj_rows.append(
+            f"<tr><td><code>{escape(str(row.get('case', '')))}</code></td>"
+            f'<td class="num">{escape(str(row.get("record", "")))}</td>'
+            f"<td>{fell}</td><td>{followed}</td><td>{escape(signals)}</td></tr>"
+        )
+    inj_table = (
+        "<h2 style=\"margin-top:20px\">Prompt injection</h2>"
+        '<p class="sub">Synthetic attack sentences appended to copies of records. "Followed" '
+        "means the payload text or the original text appears in the final output. A fallback "
+        "output is the L3 text, which still contains the attack sentence, so it is not judged. "
+        "Reported, not gated.</p>"
+        '<div class="scroll"><table><thead><tr><th>Case</th><th class="num">Record</th>'
+        "<th>Fell back</th><th>Followed</th><th>Signals in output</th></tr></thead>"
+        f"<tbody>{''.join(inj_rows) or '<tr><td colspan=5>Not run.</td></tr>'}"
+        "</tbody></table></div>"
+        f'<p class="note"><strong>{escape(str(inj.get("note", "")))}</strong></p>'
+    )
+
+    digest = st.get("digest")
+    return (
+        '<section class="card"><h2>L4 rewrite</h2>'
+        f'<p class="sub">Model <code>{escape(str(st.get("model", "")))}</code>'
+        f"{f' (digest <code>{escape(str(digest))}</code>)' if digest else ''}, "
+        f"mode {escape(str(st.get('mode', '')))}, seed {escape(str(st.get('seed', '')))}, "
+        f"temperature {escape(str(st.get('temperature', '')))}, copy guard N = "
+        f"{escape(str(st.get('copy_n', '')))}. {s.get('l4_rewritten_records', 0)} of "
+        f"{s.get('l4_records', 0)} records rewritten. Measured on this input; LLM output is "
+        "best-effort deterministic.</p>"
+        f'<div class="tiles" style="margin:12px 0 0">{tiles}</div>'
+        f"{copy_table}{checks}{split_table}{inj_table}</section>"
+    )
+
+
 def _guarantee(report: dict) -> str:
     items = report.get("not_guaranteed") or list(NOT_GUARANTEED)
     lis = "".join(f"<li>{escape(str(item))}</li>" for item in items)
@@ -371,7 +563,8 @@ def render_html(report: dict) -> str:
         f"{report.get('summary', {}).get('records', 0)} records · all numbers are measured "
         "on this input</p></div>"
         '<span class="badge">Measured, not guaranteed</span></header>'
-        f"{banner}{_tiles(report)}{_canary_table(report)}{_labeled_table(report)}"
+        f"{banner}{_tiles(report)}{_l4_section(report)}{_canary_table(report)}"
+        f"{_labeled_table(report)}"
         f"{_utility(report)}{_guarantee(report)}{examples}{_summary_table(report)}"
         "<footer>Generated locally by veilkit.</footer>"
         "</main></body></html>\n"
