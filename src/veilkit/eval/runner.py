@@ -18,7 +18,8 @@ Counts
     (spans detected by the clean pass across all records).
 Canaries (rates in ``[0, 1]``, lower is better)
     ``canary_survival_<KIND>`` for KIND in EMAIL, PHONE, SSN, CREDIT_CARD,
-    IP_ADDRESS, API_KEY, URL, PERSON_COMMON, PERSON_RARE, CODENAME: share of
+    IP_ADDRESS, API_KEY, URL, PERSON_COMMON, PERSON_RARE, CODENAME,
+    ORG_STANDALONE: share of
     canaries found verbatim (case-insensitive; PHONE/SSN/CREDIT_CARD also
     digits-only) in the output.
     ``canary_partial_survival_<KIND>`` for PERSON_COMMON and PERSON_RARE: share
@@ -103,8 +104,12 @@ def _rate(num: int, den: int) -> float | None:
     return round(num / den, 6) if den else None
 
 
+#: Canary kinds that must stay unknown to the gazetteer.
+_UNKNOWN_KINDS = frozenset({"CODENAME", "ORG_STANDALONE"})
+
+
 def _gazetteer_terms(gazetteer: object) -> set[str]:
-    """Lower-cased gazetteer terms, used to keep CODENAME canaries unknown."""
+    """Lower-cased gazetteer terms, used to keep CODENAME/ORG_STANDALONE canaries unknown."""
     if gazetteer is None:
         return set()
     if isinstance(gazetteer, (str, Path)):
@@ -117,14 +122,14 @@ def _gazetteer_terms(gazetteer: object) -> set[str]:
 
 
 def _plant(records: list[dict], per_record: int, field: str, seed: int, avoid: set[str]):
-    """Insert canaries, re-seeding until no CODENAME collides with the gazetteer."""
+    """Insert canaries, re-seeding until no CODENAME/ORG_STANDALONE is in the gazetteer."""
     for attempt in range(100):
         copies, planted = canary_mod.insert_canaries(
             records, per_record, field=field, seed=seed + attempt
         )
-        if not any(c.kind == "CODENAME" and c.value.lower() in avoid for c in planted):
+        if not any(c.kind in _UNKNOWN_KINDS and c.value.lower() in avoid for c in planted):
             return copies, planted
-    raise ValueError("could not choose CODENAME canaries absent from the gazetteer")
+    raise ValueError("could not choose CODENAME/ORG_STANDALONE canaries absent from the gazetteer")
 
 
 def _make_anonymizer(level, salt, gazetteer, detector):

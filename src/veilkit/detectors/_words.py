@@ -179,4 +179,5 @@ NON_ORG_LABELS: frozenset[str] = frozenset(
 #: Corporate suffixes kept verbatim when an organization name is replaced.
 CORP_SUFFIXES: frozenset[str] = frozenset(
     {"inc", "llc", "ltd", "corp", "co", "gmbh", "plc", "ag", "sa", "bv", "pty", "lp", "llp"}
+    | {"incorporated", "corporation", "limited", "sas", "nv", "spa", "srl", "sarl", "kg", "oy"}
 )

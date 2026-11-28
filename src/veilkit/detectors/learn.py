@@ -2,7 +2,8 @@
 
 Learns person names from email local parts and handles (``dana.kim@...``,
 ``@dana.kim`` -> "Dana", "Kim", "Dana Kim") and organizations from email
-domains (``globex.example`` -> "Globex", skipping webmail providers). Learned
+domains (``globex.example`` -> "Globex", skipping webmail providers) and from
+standalone mentions (``Orvantis Inc.``, ``Zantoro wants the renewal``). Learned
 terms are kept in memory only and matched case-insensitively as whole words.
 """
 
@@ -21,6 +22,7 @@ from veilkit.detectors._words import (
     WEBMAIL_LABELS,
 )
 from veilkit.detectors.names import is_first_name
+from veilkit.detectors.orgs import detect_orgs, learnable_org, org_core
 from veilkit.detectors.regex import EMAIL_RE, HANDLE_RE
 from veilkit.types import EntityType, Span
 
@@ -93,7 +95,12 @@ def _learn_identifier(identifier: str, learned: LearnedTerms) -> None:
 
 
 def learn_from_corpus(texts: Iterable[str]) -> LearnedTerms:
-    """Scan ``texts`` for emails/handles and return the learned names and orgs."""
+    """Scan ``texts`` for emails/handles and return the learned names and orgs.
+
+    Orgs come from email domains and from standalone org mentions (legal
+    suffixes and contextual cues, :func:`veilkit.detectors.orgs.detect_orgs`),
+    so an org seen once anywhere is matched everywhere.
+    """
     learned = LearnedTerms()
     for text in texts:
         for m in EMAIL_RE.finditer(text):
@@ -106,6 +113,10 @@ def learn_from_corpus(texts: Iterable[str]) -> LearnedTerms:
             handle = m.group(0)[1:]
             if handle.lower() not in NON_PERSON_HANDLES:
                 _learn_identifier(handle, learned)
+        for span in detect_orgs(text):
+            core = org_core(span.text)
+            if learnable_org(core):
+                learned.orgs.add(core)
     return learned
 
 

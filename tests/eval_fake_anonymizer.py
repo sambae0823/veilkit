@@ -24,6 +24,7 @@ PATTERNS: tuple[tuple[EntityType, re.Pattern[str]], ...] = (
     (EntityType.IP_ADDRESS, re.compile(r"\b(?:192\.0\.2|198\.51\.100|203\.0\.113)\.\d{1,3}\b")),
     (EntityType.API_KEY, re.compile(r"\b(?:sk_live_|sk-|ghp_)[A-Za-z0-9]{20,}")),
     (EntityType.PERSON, re.compile(rf"\b(?:{_NAMES})(?: [A-Z][a-z]+)?\b")),
+    (EntityType.ORG, re.compile(r"\b[A-Z][a-z]+(?= wants the renewal)")),
 )
 
 

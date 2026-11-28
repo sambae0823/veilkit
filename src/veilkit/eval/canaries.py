@@ -2,14 +2,18 @@
 
 One canary kind per type: EMAIL, PHONE, SSN, CREDIT_CARD, IP_ADDRESS, API_KEY,
 URL, PERSON_COMMON (in the detector dictionary), PERSON_RARE (curated, absent
-from the dictionary) and CODENAME (unknown, absent from the gazetteer).
+from the dictionary), CODENAME (unknown, absent from the gazetteer) and
+ORG_STANDALONE (an invented organization name, absent from the gazetteer and
+with no email domain, planted in a standalone cue context such as
+"<Org> wants the renewal.").
 PERSON_RARE and CODENAME are reported as "expected limitations".
 
 Every canary value is synthetic and drawn from reserved or test ranges:
 emails and URLs under ``.example``, phones ``555-01xx``, SSN area ``000``,
 cards on the ``4000 00`` test BIN (Luhn-valid) and IPs from RFC 5737. Names and
 codenames are either generic dictionary first names paired with common
-surnames (PERSON_COMMON) or invented words (PERSON_RARE, CODENAME).
+surnames (PERSON_COMMON) or invented words (PERSON_RARE, CODENAME,
+ORG_STANDALONE).
 
 Canaries are planted as short sentences at sentence boundaries of *copies* of
 the records; the input records are never modified.
@@ -34,6 +38,7 @@ CANARY_KINDS: tuple[str, ...] = (
     "PERSON_COMMON",
     "PERSON_RARE",
     "CODENAME",
+    "ORG_STANDALONE",
 )
 
 EXPECTED_LIMITATIONS: frozenset[str] = frozenset({"PERSON_RARE", "CODENAME"})
@@ -73,6 +78,11 @@ RARE_LAST_NAMES: tuple[str, ...] = (
 _CODENAME_HEADS = ("Quill", "Vex", "Thorn", "Zephr", "Brack", "Morv", "Klyst", "Orvel")
 _CODENAME_TAILS = ("wick", "harrow", "vane", "moor", "spire", "fell", "drift", "lark")
 
+#: Invented organization names (absent from every Faker name list, checked by
+#: the test suite) for the ORG_STANDALONE canary.
+_ORG_HEADS = ("Zor", "Quen", "Vald", "Brex", "Tulm", "Morv", "Pell", "Drav")
+_ORG_TAILS = ("antis", "ovia", "iqor", "exa", "undra", "ivox", "olith", "entra")
+
 _SYLLABLES = ("ka", "lo", "mi", "ra", "ten", "vor", "zu", "bel", "qua", "dri", "nox", "pel")
 
 _AREA_CODES = (212, 303, 312, 404, 415, 503, 617, 702, 801, 917)
@@ -90,6 +100,7 @@ _TEMPLATES: dict[str, str] = {
     "PERSON_COMMON": "I already spoke with {v} about this.",
     "PERSON_RARE": "I already spoke with {v} about this.",
     "CODENAME": "This is blocking the {v} launch.",
+    "ORG_STANDALONE": "{v} wants the renewal.",
 }
 
 _BOUNDARY = re.compile(r"[.!?]\s+|\n+")
@@ -150,6 +161,8 @@ def make_canary(kind: str, rng: random.Random) -> str:
         return f"{rng.choice(RARE_FIRST_NAMES)} {rng.choice(RARE_LAST_NAMES)}"
     if kind == "CODENAME":
         return rng.choice(_CODENAME_HEADS) + rng.choice(_CODENAME_TAILS)
+    if kind == "ORG_STANDALONE":
+        return rng.choice(_ORG_HEADS) + rng.choice(_ORG_TAILS)
     raise ValueError(f"unknown canary kind {kind!r}; expected one of {', '.join(CANARY_KINDS)}")
 
 

@@ -81,7 +81,10 @@ def _norm_text(s: str) -> str:
 
 
 _ORG_SUFFIX_RE = re.compile(
-    r"^(?P<core>.*?)(?P<suffix>(?:[\s,]+(?:" + "|".join(sorted(CORP_SUFFIXES)) + r")\.?)*)$",
+    r"^(?P<core>.*?)(?P<suffix>(?:[\s,&]+(?:"
+    # "sa" also matches "S.A." and "bv" matches "B.V.".
+    + "|".join(r"\.?".join(suffix) for suffix in sorted(CORP_SUFFIXES, key=len, reverse=True))
+    + r")\.?)*)$",
     re.IGNORECASE | re.DOTALL,
 )
 

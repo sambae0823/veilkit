@@ -8,6 +8,7 @@ from pathlib import Path
 from veilkit.detectors import DETECTORS, detect
 from veilkit.detectors.gazetteer import load_gazetteer
 from veilkit.detectors.learn import LearnedTerms, learn_from_corpus
+from veilkit.detectors.orgs import learnable_org, org_core
 from veilkit.replace.levels import LEVELS, apply_level
 from veilkit.replace.mapping import Mapper
 from veilkit.types import EntityType, Span
@@ -72,17 +73,32 @@ class Anonymizer:
         return LearnedTerms(self.learned.names | doc.names, self.learned.orgs | doc.orgs)
 
     def fit(self, texts: Iterable[str]) -> Anonymizer:
-        """Learn names/orgs from ``texts`` (emails, handles); returns ``self``.
+        """Learn names/orgs from ``texts``; returns ``self``.
 
-        Every value detected in the corpus is also registered with the mapper
-        so no fake can equal another original. Nothing is written to disk.
+        Names come from emails and handles. Orgs come from email domains,
+        standalone mentions (legal suffixes, contextual cues) and any other ORG
+        span detected in the corpus (gazetteer, Presidio), so an org seen once
+        anywhere is matched everywhere. Every value detected in the corpus is
+        also registered with the mapper so no fake can equal another original.
+        Nothing is written to disk.
         """
         texts = list(texts)
         learned = learn_from_corpus(texts)
         self.learned.names |= learned.names
         self.learned.orgs |= learned.orgs
-        for text in texts:
-            for span in self._detect(text, self.learned):
+        detected = [self._detect(text, self.learned) for text in texts]
+        found = {
+            org_core(span.text)
+            for spans in detected
+            for span in spans
+            if span.type is EntityType.ORG and span.source != "learned"
+        }
+        new_orgs = {core for core in found if learnable_org(core)} - self.learned.orgs
+        if new_orgs:
+            self.learned.orgs |= new_orgs
+            detected = [self._detect(text, self.learned) for text in texts]
+        for spans in detected:
+            for span in spans:
                 self._mapper.observe(span.type, span.text)
         return self
 

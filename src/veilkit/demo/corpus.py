@@ -18,6 +18,13 @@ L1 consistency and corpus learning are exercised. A minority of person
 mentions (roughly 5-10%) use deliberately rare first names that no dictionary
 contains and that never appear as a handle or email, so the benchmark shows
 real failures.
+
+About one record in ten mentions an organization standalone, with no email
+domain: invented orgs from :data:`STANDALONE_ORGS` (which never appear in an
+email or URL) in legal-suffix form ("Orvantis Inc.") and in cue contexts
+("Belqora wants the renewal", "customer Tessivane"), plus some bare mentions
+that only corpus learning can catch ("the Marquell deal"). Customer orgs also
+appear standalone ("Globex wants ...") as well as through their email domain.
 """
 
 from __future__ import annotations
@@ -41,6 +48,24 @@ CUSTOMER_ORGS: tuple[str, ...] = (
     "Zantoro",
     "Kestrelline",
 )
+
+#: Invented organizations mentioned only standalone (never in an email or URL),
+#: each with the legal suffix used in its suffixed form.
+STANDALONE_ORGS: dict[str, str] = {
+    "Orvantis": "Inc.",
+    "Belqora": "GmbH",
+    "Tessivane": "Ltd",
+    "Marquell": "LLC",
+    "Draxolin": "Corp.",
+    "Pemberlux": "S.A.",
+}
+
+#: Every 10th record (offset 4) is a standalone-org record: 30 of 300.
+_ORG_RECORD_EVERY = 10
+_ORG_RECORD_OFFSET = 4
+#: Share of standalone-org records whose org is a customer org (which is also
+#: seen through its email domain elsewhere) instead of a standalone-only org.
+_P_CUSTOMER_SORG = 0.3
 
 KINDS: tuple[str, ...] = ("ticket", "slack", "email")
 _KIND_WEIGHTS = (0.4, 0.35, 0.25)
@@ -159,6 +184,36 @@ TEMPLATES: dict[str, tuple[str, ...]] = {
         "Hi {a.first},\n\nWe refunded {money} for order #{oid} on {date}. It should "
         "show up within a few days. Let {g2.first} or me know if it does not.\n\n"
         "{g.first} at {VENDOR}",
+    ),
+}
+
+#: Records that mention an organization standalone. ``{sorg}`` is the bare org
+#: name and ``{sorgfull}`` the name with its legal suffix; ``{org}`` is the
+#: record's customer org as above.
+STANDALONE_ORG_TEMPLATES: dict[str, tuple[str, ...]] = {
+    "ticket": (
+        "Subject: Onboarding {sorgfull}\n\n"
+        "{sorgfull} signed on {date}. Customer {sorg} wants SSO before launch and the "
+        "contact is {a.full} ({a.email}).\n\nOwner: {g.full}",
+        "Subject: Reseller question from {org}\n\n"
+        "{a.first} at {org} asks whether {sorg} can resell our plan. {sorg}'s contract "
+        "with us ends on {date}. Assigned to {g.first}",
+    ),
+    "slack": (
+        "{sorgfull} signed the order form today, {g.handle} can you kick off onboarding?",
+        "{sorg} wants the renewal at {money} but only if SSO ships by {date}",
+        "heads up: {sorg} is evaluating a competitor, {g.first} has the call on {date}",
+        "{org} wants a joint pilot with {sorg} starting {date}",
+        "can someone loop in legal on the {sorg} deal? {a.full} from {org} is asking too",
+        "vendor {sorg} renewed for another year at {money}",
+    ),
+    "email": (
+        "From: {g.full} <{g.email}>\nTo: {a.email}\nSubject: Partnership\n\n"
+        "Hi {a.first},\n\nWe met the team from {sorgfull} last week. They would like an "
+        "intro to {org} before {date}.\n\nBest,\n{g.first}",
+        "From: {a.full} <{a.email}>\nTo: {g.email}\nSubject: Re: {sorg} migration\n\n"
+        "Hi {g.first},\n\nWe moved the {sorg} data over on {date} and the totals "
+        "match.\n\nThanks,\n{a.first}",
     ),
 }
 
@@ -378,7 +433,11 @@ def _cast_record(rng: random.Random, cast: _Cast, template: str) -> tuple[dict[s
 
 
 def _render(
-    template: str, rng: random.Random, people: dict[str, Person], org: str
+    template: str,
+    rng: random.Random,
+    people: dict[str, Person],
+    org: str,
+    sorg: tuple[str, str] | None = None,
 ) -> tuple[str, list]:
     cache: dict[str, list[Piece]] = {}
     generators: dict[str, Callable[[], list[Piece]]] = {
@@ -395,6 +454,10 @@ def _render(
         "org": lambda: [(org, "ORG")],
         "VENDOR": lambda: [(VENDOR, "ORG")],
     }
+    if sorg is not None:
+        sorg_name, sorg_suffix = sorg
+        generators["sorg"] = lambda: [(sorg_name, "ORG")]
+        generators["sorgfull"] = lambda: [(f"{sorg_name} {sorg_suffix}", "ORG")]
     person_types = {"full": "PERSON", "first": "PERSON", "handle": "HANDLE", "email": "EMAIL"}
 
     parts: list[str] = []
@@ -426,9 +489,32 @@ def _render(
     return "".join(parts), entities
 
 
+_CUSTOMER_SUFFIXES = ("Inc.", "Ltd", "LLC", "Corp.")
+
+
+def _standalone_org_record(rng: random.Random, cast: _Cast) -> tuple[str, str, list]:
+    """Render one standalone-org record with its own random stream."""
+    kind = rng.choices(KINDS, weights=_KIND_WEIGHTS)[0]
+    template = rng.choice(STANDALONE_ORG_TEMPLATES[kind])
+    people, org = _cast_record(rng, cast, template)
+    if rng.random() < _P_CUSTOMER_SORG:
+        name = rng.choice([o for o in CUSTOMER_ORGS if o != org])
+        sorg = (name, rng.choice(_CUSTOMER_SUFFIXES))
+    else:
+        name = rng.choice(sorted(STANDALONE_ORGS))
+        sorg = (name, STANDALONE_ORGS[name])
+    text, entities = _render(template, rng, people, org, sorg)
+    return kind, text, entities
+
+
 def generate_corpus(seed: int = DEFAULT_SEED, n: int = 300) -> list[dict]:
-    """Return ``n`` labeled records, identical for the same ``seed``."""
+    """Return ``n`` labeled records, identical for the same ``seed``.
+
+    Every tenth record is a standalone-org record drawn from a separate random
+    stream, so the other records are the same as without them.
+    """
     rng = random.Random(seed)
+    org_rng = random.Random(seed * 31 + 7)
     cast = _build_cast(rng)
     records: list[dict] = []
     for i in range(n):
@@ -436,6 +522,8 @@ def generate_corpus(seed: int = DEFAULT_SEED, n: int = 300) -> list[dict]:
         template = rng.choice(TEMPLATES[kind])
         people, org = _cast_record(rng, cast, template)
         text, entities = _render(template, rng, people, org)
+        if i % _ORG_RECORD_EVERY == _ORG_RECORD_OFFSET:
+            kind, text, entities = _standalone_org_record(org_rng, cast)
         records.append(
             {"id": f"demo-{i + 1:04d}", "kind": kind, "text": text, "entities": entities}
         )

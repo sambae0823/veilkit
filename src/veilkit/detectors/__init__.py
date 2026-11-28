@@ -1,7 +1,8 @@
 """Entity detection (owner: core).
 
 :func:`detect` is the single entry point used by the anonymizer and eval. It
-runs the regex detectors, the dictionary name detector, corpus-learned terms,
+runs the regex detectors, the dictionary name detector, the standalone org
+detector, corpus-learned terms,
 the optional gazetteer and (for ``detector="presidio"``) the Presidio backend,
 then resolves overlaps with :func:`veilkit.detectors.overlap.resolve_overlaps`.
 """
@@ -15,6 +16,7 @@ from veilkit.detectors._words import COMMON_WORDS, SURNAME_WORDS
 from veilkit.detectors.gazetteer import detect_gazetteer
 from veilkit.detectors.learn import LearnedTerms, detect_learned
 from veilkit.detectors.names import detect_names, is_title_case
+from veilkit.detectors.orgs import detect_orgs
 from veilkit.detectors.overlap import resolve_overlaps
 from veilkit.detectors.regex import detect_regex
 from veilkit.types import EntityType, Span
@@ -119,6 +121,7 @@ def detect(
         candidates.extend(detect_presidio(text))
     candidates.extend(detect_regex(text))
     candidates.extend(detect_names(text))
+    candidates.extend(detect_orgs(text))
     if learned:
         candidates.extend(detect_learned(text, learned))
     if gazetteer:

@@ -61,7 +61,7 @@ def _faker_name_lists() -> set[str]:
 def test_kinds_and_expected_limitations():
     assert set(CANARY_KINDS) == {
         "EMAIL", "PHONE", "SSN", "CREDIT_CARD", "IP_ADDRESS", "API_KEY", "URL",
-        "PERSON_COMMON", "PERSON_RARE", "CODENAME",
+        "PERSON_COMMON", "PERSON_RARE", "CODENAME", "ORG_STANDALONE",
     }  # fmt: skip
     assert {"PERSON_RARE", "CODENAME"} == EXPECTED_LIMITATIONS
 
@@ -125,7 +125,7 @@ def test_insert_canaries_copies_and_rotates_kinds():
 
     assert records == snapshot  # inputs untouched
     assert len(copies) == 12 and len(planted) == 24
-    assert [c.kind for c in planted[:10]] == list(CANARY_KINDS)
+    assert [c.kind for c in planted[: len(CANARY_KINDS)]] == list(CANARY_KINDS)
     for canary in planted:
         assert canary.value in copies[canary.record_index]["text"]
     assert all("entities" not in c for c in copies)

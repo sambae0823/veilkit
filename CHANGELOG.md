@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Standalone organization detection with no email domain: legal suffixes
+  (`Inc.`, `LLC`, `GmbH`, ...), contextual cues (`Zantoro wants the renewal`,
+  `customer Zantoro`), gazetteer ORG terms, and corpus learning that applies
+  an org seen anywhere to the whole corpus. New `ORG_STANDALONE` canary and
+  standalone-org records in the demo corpus.
+
 ### Changed
 - Renamed from priveil to veilkit: the distribution, the import package
   (`veilkit`), the CLI command (`veilkit`) and the `veilkit[presidio]` extra.

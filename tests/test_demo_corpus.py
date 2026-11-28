@@ -5,7 +5,14 @@ from collections import Counter
 
 import pytest
 
-from veilkit.demo.corpus import CUSTOMER_ORGS, DEFAULT_SEED, KINDS, VENDOR, generate_corpus
+from veilkit.demo.corpus import (
+    CUSTOMER_ORGS,
+    DEFAULT_SEED,
+    KINDS,
+    STANDALONE_ORGS,
+    VENDOR,
+    generate_corpus,
+)
 from veilkit.demo.names import COMMON_FIRST_NAMES, LAST_NAMES, RARE_FIRST_NAMES
 from veilkit.types import EntityType
 
@@ -78,7 +85,7 @@ def test_offsets_are_exact_sorted_and_non_overlapping(corpus):
 
 def test_offsets_match_inserted_values(corpus):
     people_first = set(COMMON_FIRST_NAMES) | set(RARE_FIRST_NAMES)
-    orgs = set(CUSTOMER_ORGS) | {VENDOR}
+    orgs = set(CUSTOMER_ORGS) | {VENDOR} | set(STANDALONE_ORGS)
     for r in corpus:
         for e in r["entities"]:
             value = r["text"][e["start"] : e["end"]]
@@ -87,7 +94,8 @@ def test_offsets_match_inserted_values(corpus):
                 assert tokens[0] in people_first
                 assert len(tokens) == 1 or (len(tokens) == 2 and tokens[1] in LAST_NAMES)
             elif e["type"] == "ORG":
-                assert value in orgs
+                # a bare org name, or one with a legal suffix ("Orvantis Inc.")
+                assert value in orgs or value.rsplit(" ", 1)[0] in orgs
             elif e["type"] == "HANDLE":
                 assert re.fullmatch(r"@[a-z]+\.[a-z]+", value)
 

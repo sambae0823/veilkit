@@ -82,7 +82,10 @@ def detect(text, *, gazetteer: Sequence[tuple[EntityType, str]] | None = None,
 |---|---|---|
 | `detectors/regex.py` | `detect_regex(text) -> list[Span]` | raw matches, which may overlap |
 | `detectors/names.py` | `detect_names(text) -> list[Span]` | PERSON spans, `source="names"` |
-| `detectors/learn.py` | `learn_from_corpus(texts) -> LearnedTerms` | learned names and orgs |
+| `detectors/orgs.py` | `detect_orgs(text) -> list[Span]` | standalone ORG spans (legal suffixes, contextual cues), `source="orgs"`; may overlap |
+| `detectors/orgs.py` | `org_core(name) -> str` | the name without its legal suffix ("Orvantis Inc." -> "Orvantis") |
+| `detectors/orgs.py` | `learnable_org(core) -> bool` | whether a detected org core is safe to apply corpus-wide |
+| `detectors/learn.py` | `learn_from_corpus(texts) -> LearnedTerms` | learned names and orgs (email domains and standalone org mentions) |
 | `detectors/learn.py` | `detect_learned(text, learned) -> list[Span]` | `source="learned"` |
 | `detectors/gazetteer.py` | `load_gazetteer(path) -> list[tuple[EntityType, str]]` | parsed `TYPE<TAB>term` lines; the default type is CUSTOM |
 | `detectors/gazetteer.py` | `detect_gazetteer(text, terms) -> list[Span]` | `source="gazetteer"` |
@@ -139,7 +142,7 @@ def anonymize(text, level=1, salt=None, gazetteer=None) -> str
 `eval/canaries.py`
 ```python
 CANARY_KINDS = ("EMAIL", "PHONE", "SSN", "CREDIT_CARD", "IP_ADDRESS", "API_KEY", "URL",
-                "PERSON_COMMON", "PERSON_RARE", "CODENAME")
+                "PERSON_COMMON", "PERSON_RARE", "CODENAME", "ORG_STANDALONE")
 EXPECTED_LIMITATIONS = {"PERSON_RARE", "CODENAME"}
 @dataclass(frozen=True) class Canary: kind: str; value: str; record_index: int
 def make_canary(kind, rng: random.Random) -> str
@@ -172,7 +175,8 @@ message per violation. An unknown metric counts as a violation.
 
 ## demo
 
-`demo/corpus.py`: `DEFAULT_SEED` and
+`demo/corpus.py`: `DEFAULT_SEED`, `STANDALONE_ORGS` (invented orgs mentioned
+only standalone, mapped to their legal suffix) and
 `generate_corpus(seed=DEFAULT_SEED, n=300) -> list[dict]`. Each record has the
 form `{"id", "kind", "text", "entities": [{start, end, type}]}`.
 
