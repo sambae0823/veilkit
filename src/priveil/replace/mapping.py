@@ -16,7 +16,7 @@ import re
 import secrets
 from collections.abc import Callable
 
-from priveil.detectors._words import CORP_SUFFIXES, ROLE_WORDS
+from priveil.detectors._words import CORP_SUFFIXES, ROLE_WORDS, words
 from priveil.detectors.learn import org_label
 from priveil.detectors.names import is_first_name
 from priveil.replace import fakes
@@ -36,7 +36,17 @@ _URL_RE = re.compile(
 )
 #: URL path words kept verbatim (they describe the page, not the person).
 _URL_WORDS = frozenset(
-    ["api", "v1", "v2", "v3", "app", "docs", "doc", "help", "support", "status", "tickets", "ticket", "issues", "issue", "orders", "order", "invoices", "invoice", "account", "accounts", "billing", "settings", "profile", "users", "user", "login", "logout", "signin", "signup", "auth", "oauth", "callback", "dashboard", "admin", "reports", "report", "files", "file", "download", "downloads", "uploads", "upload", "share", "shared", "view", "edit", "new", "search", "pricing", "blog", "news", "about", "contact", "faq", "kb", "articles", "article", "page", "pages", "en", "us", "index", "html", "htm", "php", "json", "pull", "pulls", "commit", "commits", "tree", "blob", "wiki", "browse", "projects", "project", "tasks", "task", "boards", "board", "channels", "channel", "messages", "message", "team", "teams", "org", "orgs"]
+    words(
+        """
+        api v1 v2 v3 app docs doc help support status tickets ticket issues issue orders
+        order invoices invoice account accounts billing settings profile users user login
+        logout signin signup auth oauth callback dashboard admin reports report files file
+        download downloads uploads upload share shared view edit new search pricing blog
+        news about contact faq kb articles article page pages en us index html htm php json
+        pull pulls commit commits tree blob wiki browse projects project tasks task boards
+        board channels channel messages message team teams org orgs
+        """
+    )
 )
 
 
