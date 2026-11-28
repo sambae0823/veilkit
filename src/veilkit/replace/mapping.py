@@ -18,9 +18,11 @@ from collections.abc import Callable
 
 from veilkit.detectors._words import CORP_SUFFIXES, ROLE_WORDS, words
 from veilkit.detectors.learn import org_label
+from veilkit.detectors.money import parse_money
 from veilkit.detectors.names import is_first_name
 from veilkit.replace import fakes
-from veilkit.replace.generalize import generalize_date, money_range
+from veilkit.replace.generalize import generalize_date
+from veilkit.replace.money import MoneyFaker
 from veilkit.types import EntityType
 
 #: Random seeds tried before probing consecutive seeds for a free fake.
@@ -110,6 +112,7 @@ class Mapper:
         self._avoid: dict[str, set[str]] = {}
         self._records: dict[str, dict[str, str]] = {}
         self._numbers: dict[str, dict[str, int]] = {}
+        self._money = MoneyFaker(self._salt)
 
     # --- seeding and uniqueness ---------------------------------------------
 
@@ -180,6 +183,8 @@ class Mapper:
             local, _, _domain = original.rpartition("@")
             for tok in re.findall(r"[A-Za-z]+", local):
                 self._avoid.setdefault("NAME", set()).add(tok.casefold())
+        if et is EntityType.MONEY:
+            self._money.observe(original)
         ns, norm = self._namespace_norm(et, original)
         if ns:
             self._avoid.setdefault(ns, set()).add(norm)
@@ -197,6 +202,8 @@ class Mapper:
             return "API_KEY", original
         if et in (EntityType.PERSON,):
             return "", ""
+        if et is EntityType.MONEY and (amount := parse_money(original)) is not None:
+            return "MONEY", amount.key  # "$1,200" and "USD 1,200" are one value
         return et.value, _norm_text(original)
 
     def _record(self, entity_type: EntityType, original: str, replacement: str) -> None:
@@ -389,7 +396,7 @@ class Mapper:
         if et is EntityType.DATE:
             return generalize_date(original) or "[DATE]"
         if et is EntityType.MONEY:
-            return money_range(original) or "[MONEY]"
+            return self._money.fake(original) or "[MONEY]"
         raise ValueError(f"unsupported entity type: {et}")  # pragma: no cover
 
     def placeholder(self, entity_type: EntityType, original: str) -> str:

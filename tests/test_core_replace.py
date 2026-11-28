@@ -204,7 +204,8 @@ def test_level1_pseudonymizes_and_keeps_dates_and_amounts():
     out = anonymize(TEXT, level=1, salt="s")
     for secret in SECRETS:
         assert secret not in out
-    assert "Nov 24, 2025" in out and "$12,500" in out
+    assert "Nov 24, 2025" in out
+    assert "$12,500" not in out and re.search(r"about \$\d{1,2},\d{3} for", out)
     assert re.search(r"Hi (\w+) \w+, .* Thanks, \1$", out)
 
 

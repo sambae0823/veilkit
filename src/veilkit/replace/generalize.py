@@ -6,6 +6,7 @@ import math
 import re
 
 from veilkit.detectors._words import MONTHS
+from veilkit.detectors.money import parse_money
 
 _MONTH_INDEX: dict[str, int] = {}
 for _i, _name in enumerate(MONTHS, start=1):
@@ -43,14 +44,6 @@ def generalize_date(value: str) -> str | None:
     return f"{MONTHS[month - 1]} {year}"
 
 
-_MONEY_RE = re.compile(
-    r"(?P<pre>[$€£]|USD|EUR|GBP)?\s?"
-    r"(?P<num>\d{1,3}(?:,\d{3})+|\d+)(?P<frac>\.\d+)?"
-    r"(?:\s?(?P<mult>[kKmM]))?"
-    r"\s?(?P<post>USD|EUR|GBP|€|£)?"
-)
-
-
 def _short(n: float) -> str:
     for size, unit in ((10**9, "B"), (10**6, "M"), (10**3, "k")):
         if n >= size:
@@ -59,20 +52,21 @@ def _short(n: float) -> str:
 
 
 def money_range(value: str) -> str | None:
-    """Return an order-of-magnitude range for an amount: "$12,500" -> "$10k–$100k"."""
-    m = _MONEY_RE.fullmatch(value.strip())
-    if not m or not (m.group("pre") or m.group("post")):
+    """Return an order-of-magnitude range for an amount: "$12,500" -> "$10k–$100k".
+
+    European formats parse too: "€1.234,56" -> "€1k–€10k".
+    """
+    parsed = parse_money(value)
+    if parsed is None:
         return None
-    amount = float(m.group("num").replace(",", "") + (m.group("frac") or ""))
-    mult = (m.group("mult") or "").lower()
-    amount *= {"k": 10**3, "m": 10**6}.get(mult, 1)
+    amount = float(parsed.value)
     if amount < 1:
         lo, hi = 0.0, 1.0
     else:
         lo = 10.0 ** math.floor(math.log10(amount))
         hi = lo * 10
     lo_s, hi_s = _short(lo), _short(hi)
-    pre, post = m.group("pre"), m.group("post")
+    pre, post = parsed.pre, parsed.post
     if pre in ("$", "€", "£"):
         return f"{pre}{lo_s}–{pre}{hi_s}"
     if pre:

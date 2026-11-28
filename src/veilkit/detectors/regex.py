@@ -13,6 +13,7 @@ import re
 from collections.abc import Iterator
 
 from veilkit.detectors._words import NON_PERSON_HANDLES
+from veilkit.detectors.money import detect_money
 from veilkit.luhn import luhn_valid
 from veilkit.types import EntityType, Span
 
@@ -25,7 +26,6 @@ _MONTH_ALT = (
 _DAY = r"(?:0?[1-9]|[12]\d|3[01])"
 _MONTH_NUM = r"(?:0?[1-9]|1[0-2])"
 _ORDINAL = r"(?:st|nd|rd|th)?"
-_AMOUNT = r"(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:\s?[kKmM](?![A-Za-z]))?"
 _OCTET = r"(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)"
 
 EMAIL_RE = re.compile(
@@ -74,12 +74,6 @@ _DATE_RES = (
     re.compile(rf"(?<![\d/]){_MONTH_NUM}/{_DAY}/(?:\d{{4}}|\d{{2}})(?![\d/])"),
     re.compile(rf"\b{_MONTH_ALT}\.?\s+{_DAY}{_ORDINAL},?\s+\d{{4}}(?!\d)"),
     re.compile(rf"(?<!\d){_DAY}{_ORDINAL}\s+{_MONTH_ALT}\.?,?\s+\d{{4}}(?!\d)"),
-)
-
-_MONEY_RES = (
-    re.compile(rf"(?<![\w$€£])[$€£]\s?{_AMOUNT}"),
-    re.compile(rf"(?<![\w])(?:USD|EUR|GBP)\s?{_AMOUNT}"),
-    re.compile(rf"(?<![\w.,]){_AMOUNT}\s?(?:USD|EUR|GBP|€|£)(?![A-Za-z])"),
 )
 
 NUMBER_ID_RE = re.compile(r"(?<![\d.,])\d{6,}(?!\d|[.,]\d)")
@@ -164,9 +158,8 @@ def _dates(text: str) -> Iterator[Span]:
 
 
 def _money(text: str) -> Iterator[Span]:
-    for regex in _MONEY_RES:
-        for m in regex.finditer(text):
-            yield _span(text, m.start(), m.end(), EntityType.MONEY)
+    # One grammar for US, European and space-grouped amounts (detectors/money.py).
+    yield from detect_money(text)
 
 
 def _number_ids(text: str) -> Iterator[Span]:

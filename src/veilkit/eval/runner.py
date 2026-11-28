@@ -29,11 +29,11 @@ Labeled (only when records carry ``entities``)
     ``recall_<TYPE>`` and ``recall`` (all types): share of gold entities
     overlapped by a detected span (higher is better).
     ``leak_rate_<TYPE>``: share of gold values still verbatim in the output.
-    At L1, ``leak_rate_DATE`` and ``leak_rate_MONEY`` are 1.0 by design (L1
-    keeps dates and amounts); the report marks them "kept by design at L1"
-    (``labeled.per_type[T].note`` and ``report["kept_by_design"]``).
+    At L1, ``leak_rate_DATE`` is 1.0 by design (L1 keeps dates); the report
+    marks it "kept by design at L1" (``labeled.per_type[T].note`` and
+    ``report["kept_by_design"]``). L1 replaces amounts, so MONEY is measured.
     ``leak_rate``: the same over every type the level does not keep on purpose
-    (L1 keeps DATE and MONEY), and ``leak_rate_structured`` over EMAIL, PHONE,
+    (L1 keeps DATE), and ``leak_rate_structured`` over EMAIL, PHONE,
     SSN, CREDIT_CARD, IP_ADDRESS, URL, API_KEY, HANDLE and NUMBER_ID.
     ``false_positive_spans``: detected spans overlapping no gold entity, and
     ``false_positive_rate``: that count divided by the detected spans in
@@ -63,7 +63,7 @@ from veilkit.types import STRUCTURED_TYPES
 LEVEL_NAMES = {1: "pseudonymize", 2: "generalize", 3: "mask"}
 
 #: Types a level keeps on purpose (their "leaks" are by design, not failures).
-KEPT_BY_LEVEL: dict[int, tuple[str, ...]] = {1: ("DATE", "MONEY"), 2: (), 3: ()}
+KEPT_BY_LEVEL: dict[int, tuple[str, ...]] = {1: ("DATE",), 2: (), 3: ()}
 
 
 def kept_note(level: int) -> str:
@@ -73,7 +73,7 @@ def kept_note(level: int) -> str:
 
 #: Why a kept type's leak rate is expected, per level that keeps something.
 KEPT_EXPLANATION = {
-    1: "L1 keeps dates and amounts on purpose, so their leak rate is expected to be 1.0 "
+    1: "L1 keeps dates on purpose, so their leak rate is expected to be 1.0 "
     "and is not a failure. They are excluded from leak_rate. Use L2 to generalize them "
     "or L3 to mask them.",
 }

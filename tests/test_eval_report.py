@@ -218,14 +218,14 @@ def test_cli_eval_writes_reports_and_applies_fail_if(tmp_path, monkeypatch, caps
     assert "fail-if violated" in capsys.readouterr().err
 
 
-def test_l1_marks_date_and_money_as_kept_by_design_not_failure():
+def test_l1_marks_date_as_kept_by_design_not_failure():
     report = runner.run_eval(_labeled_corpus(), 1, salt="s", seed=0)
     date = report["labeled"]["per_type"]["DATE"]
     assert date["kept_by_level"] is True and date["note"] == "kept by design at L1"
     assert "note" not in report["labeled"]["per_type"]["EMAIL"]
     kept = report["kept_by_design"]
-    assert kept["types"] == ["DATE", "MONEY"]
-    assert kept["summary_keys"] == ["leak_rate_DATE"]  # MONEY is not labeled in this corpus
+    assert kept["types"] == ["DATE"]  # L1 replaces MONEY, so it is measured, not kept
+    assert kept["summary_keys"] == ["leak_rate_DATE"]
     assert "not a failure" in kept["note"]
     # The numeric value stays honest, and the overall leak_rate leaves kept types out.
     assert report["summary"]["leak_rate_DATE"] == date["leak_rate"]

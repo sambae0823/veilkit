@@ -30,7 +30,7 @@ DEMO_SALT = "veilkit-demo"
 
 #: Headline metrics for the chart: (label, report.json summary key, lower is
 #: better). Keys are the exact names written by :func:`veilkit.eval.runner.run_eval`.
-#: ``leak_rate`` excludes the types a level keeps on purpose (DATE and MONEY at L1).
+#: ``leak_rate`` excludes the types a level keeps on purpose (DATE at L1).
 HEADLINES: tuple[tuple[str, str, bool], ...] = (
     ("Leak rate", "leak_rate", True),
     ("Structured leak rate", "leak_rate_structured", True),
@@ -254,7 +254,7 @@ def render_index(reports: Mapping[int, Mapping], corpus: Sequence[Mapping]) -> s
     kept_footnote = (
         '<p class="muted">* kept by design at '
         + ", ".join(f"L{lv}" for lv in kept_levels)
-        + " (L1 keeps dates and amounts), so a leak rate of 1.0 there is expected and "
+        + " (L1 keeps dates), so a leak rate of 1.0 there is expected and "
         "not a failure.</p>"
         if kept_levels
         else ""
