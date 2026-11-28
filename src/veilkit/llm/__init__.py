@@ -14,7 +14,7 @@ from veilkit.llm.base import (
     RemoteLLMRefused,
 )
 from veilkit.llm.cache import CachedBackend, request_hash
-from veilkit.llm.fake import FakeBackend, FakeEmbedder
+from veilkit.llm.fake import FakeBackend, FakeEmbedder, template_reply
 from veilkit.llm.loopback import LOOPBACK_HOSTS, check_llm_url
 from veilkit.llm.ollama import DEFAULT_TIMEOUT, DEFAULT_URL, OllamaBackend
 from veilkit.llm.openai_compat import OpenAICompatBackend
@@ -37,4 +37,5 @@ __all__ = [
     "RemoteLLMRefused",
     "check_llm_url",
     "request_hash",
+    "template_reply",
 ]

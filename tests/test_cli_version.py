@@ -10,14 +10,14 @@ from veilkit.cli import main
 
 
 def test_package_version():
-    assert veilkit.__version__ == "0.1.0"
+    assert veilkit.__version__ == "0.3.0"
 
 
 def test_main_version(capsys):
     with pytest.raises(SystemExit) as exc:
         main(["--version"])
     assert exc.value.code == 0
-    assert capsys.readouterr().out.strip() == "veilkit 0.1.0"
+    assert capsys.readouterr().out.strip() == "veilkit 0.3.0"
 
 
 def test_module_entry_point_version():
@@ -27,7 +27,7 @@ def test_module_entry_point_version():
         text=True,
         check=True,
     )
-    assert result.stdout.strip() == "veilkit 0.1.0"
+    assert result.stdout.strip() == "veilkit 0.3.0"
 
 
 def test_no_command_prints_help_and_fails(capsys):
@@ -42,4 +42,4 @@ def test_console_script_version():
     if script is None:
         pytest.skip("veilkit console script not installed")
     result = subprocess.run([script, "--version"], capture_output=True, text=True, check=True)
-    assert result.stdout.strip() == "veilkit 0.1.0"
+    assert result.stdout.strip() == "veilkit 0.3.0"

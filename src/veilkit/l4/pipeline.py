@@ -37,6 +37,7 @@ from veilkit.anonymizer import Anonymizer
 from veilkit.l4 import guards, outline, prompts
 from veilkit.l4.types import FALLBACK_REASONS, L4Result, L4Settings
 from veilkit.llm.base import ChatRequest, LLMBackend, LLMError
+from veilkit.types import Span
 
 MODES = ("outline", "paraphrase")
 
@@ -195,13 +196,20 @@ def mask_corpus(texts: Sequence[str], anonymizer: Anonymizer) -> list[tuple[str,
     :meth:`Anonymizer.refill` later gives the same fakes as an L1 run.
     """
     anonymizer.fit(texts)
-    out = []
-    for text in texts:
-        masked, _ = anonymizer.anonymize_at(text, 3)
-        anonymizer.anonymize_at(text, 1)
-        issued = anonymizer.issued_placeholders()
-        out.append((masked, [p for p in guards.placeholders(masked) if p in issued]))
-    return out
+    return [mask_record(text, anonymizer)[:2] for text in texts]
+
+
+def mask_record(text: str, anonymizer: Anonymizer) -> tuple[str, list[str], list[Span]]:
+    """Mask one text at L3 on an already fitted ``anonymizer``.
+
+    Returns ``(masked, required, spans)``: the L3 text, the placeholders veilkit
+    put in it (in order) and the spans detected in ``text``. The text's L1 fakes
+    are produced right after its mask, in L1 order, so refill matches L1.
+    """
+    masked, spans = anonymizer.anonymize_at(text, 3)
+    anonymizer.anonymize_at(text, 1)
+    issued = anonymizer.issued_placeholders()
+    return masked, [p for p in guards.placeholders(masked) if p in issued], spans
 
 
 def rewrite_corpus(

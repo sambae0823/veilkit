@@ -59,6 +59,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from veilkit.l4.types import FALLBACK_REASONS, L4Result
+from veilkit.llm.base import LLMError
 from veilkit.types import EntityType
 
 if TYPE_CHECKING:
@@ -397,11 +398,19 @@ def l4_details(
 
     # Meaning similarity (needs an embedder).
     similarity_note = NO_EMBEDDER_NOTE
-    if embedder is not None:
+    if embedder is not None and not k:
+        similarity_note = "No record was rewritten, so meaning similarity has no values."
+    elif embedder is not None:
         similarity_note = ""
-        if k:
+        try:
             masked_vecs = embedder.embed([r.masked for r in results])
             rewrite_vecs = embedder.embed([results[i].rewrite_masked or "" for i in rewritten_idx])
+        except LLMError as exc:
+            # A failed embedding call must not lose a long L4 run: omit the keys, say why.
+            similarity_note = (
+                f"Meaning similarity was not measured: the embedding call failed ({exc})."
+            )
+        else:
             sims = [
                 cosine(masked_vecs[i], v) for i, v in zip(rewritten_idx, rewrite_vecs, strict=True)
             ]
@@ -414,8 +423,6 @@ def l4_details(
                     best_other = max(cosine(mv, v) for j, mv in enumerate(masked_vecs) if j != i)
                     top1 += own > best_other
                 summary["l4_retrieval_top1"] = round(top1 / k, 6)
-        else:
-            similarity_note = "No record was rewritten, so meaning similarity has no values."
 
     detail = {
         "records": n,
@@ -439,7 +446,10 @@ def l4_details(
                 "separately as l4_rescan_replacements. Needs human review."
             ),
         },
-        "similarity": {"measured": embedder is not None and k > 0, "note": similarity_note},
+        "similarity": {
+            "measured": "l4_meaning_similarity_mean" in summary,
+            "note": similarity_note,
+        },
     }
     return {"summary": summary, "detail": detail}
 

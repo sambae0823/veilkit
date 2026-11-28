@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import math
 import re
 from collections.abc import Callable, Sequence
@@ -102,3 +103,36 @@ class FakeEmbedder:
             vec[int.from_bytes(h[:4], "big") % self.dim] += 1.0
         norm = math.sqrt(sum(x * x for x in vec))
         return [x / norm for x in vec] if norm else vec
+
+
+_PLACEHOLDER = re.compile(r"\[[A-Z][A-Z_]*_\d+\]")
+_WORDS = re.compile(r"about (\d+) words")
+_NEEDED_CUE = "Placeholders that must each appear"
+_PAD = " Nothing else changed."
+
+
+def template_reply(request: ChatRequest) -> str:
+    """A deterministic, model-free stand-in that "answers" veilkit's L4 prompts.
+
+    It reads only the required-placeholder line and the target word count from the
+    last message. A schema request (the outline call) gets a valid outline whose
+    facts name each placeholder; any other request (rewrite or paraphrase) gets a
+    short templated message that uses each placeholder once and is padded to about
+    the target length. It never copies the input's wording and never invents an
+    identifier, so it passes the L4 guards. It is a smoke-test backend for
+    ``make verify`` and ``--llm-api fake``, not a rewrite: its output says nothing
+    about what a real model would write.
+    """
+    content = request.messages[-1].get("content", "") if request.messages else ""
+    _, _, after = content.partition(_NEEDED_CUE)
+    needed_line = after.split("\n", 1)[0]
+    needed = list(dict.fromkeys(_PLACEHOLDER.findall(needed_line)))
+    facts = [f"{p} is involved" for p in needed]
+    if request.schema is not None:
+        outline = {"intent": "inform", "facts": facts or ["a short note"], "tone": "plain"}
+        return json.dumps({**outline, "length": "short"})
+    match = _WORDS.search(content)
+    words = int(match.group(1)) if match else 8
+    body = "; ".join(facts) if facts else "A short note"
+    pad = _PAD * max(0, (words - 1 - 3 * len(facts)) // 3)
+    return f"Update: {body}.{pad}"
