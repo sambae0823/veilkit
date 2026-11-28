@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable, Sequence
 from pathlib import Path
 
@@ -9,12 +10,17 @@ from veilkit.detectors import DETECTORS, detect
 from veilkit.detectors.gazetteer import load_gazetteer
 from veilkit.detectors.learn import LearnedTerms, learn_from_corpus
 from veilkit.detectors.orgs import learnable_org, org_core
-from veilkit.replace.levels import LEVELS, apply_level
+from veilkit.replace.levels import LEVELS, apply_level, replacement
 from veilkit.replace.mapping import Mapper
 from veilkit.types import EntityType, Span
 
 #: A gazetteer argument: a path to a gazetteer file, or pre-parsed pairs.
 GazetteerArg = str | Path | Sequence[tuple[EntityType, str]] | None
+
+#: An L3 placeholder token such as ``[PERSON_3]`` or ``[IP_ADDRESS_1]``.
+PLACEHOLDER_RE = re.compile(
+    r"\[(" + "|".join(sorted((t.value for t in EntityType), key=len, reverse=True)) + r")_(\d+)\]"
+)
 
 
 def _load(gazetteer: GazetteerArg) -> list[tuple[EntityType, str]]:
@@ -62,6 +68,8 @@ class Anonymizer:
         self.gazetteer = _load(gazetteer)
         self.learned = LearnedTerms()
         self._mapper = Mapper(salt)
+        # Placeholder token -> (type, first original seen), for refill (v0.3 L4).
+        self._issued: dict[str, tuple[EntityType, str]] = {}
 
     def _detect(self, text: str, learned: LearnedTerms) -> list[Span]:
         return detect(
@@ -108,14 +116,74 @@ class Anonymizer:
 
     def anonymize_with_spans(self, text: str) -> tuple[str, list[Span]]:
         """Return the anonymized text and the spans detected in the *original* text."""
-        spans = self._detect(text, self._with_doc_terms(text))
-        for span in spans:
-            self._mapper.observe(span.type, span.text)
-        return apply_level(text, spans, self.level, self._mapper), spans
+        return self.anonymize_at(text, self.level)
 
     def mapping(self) -> dict[str, dict[str, str]]:
         """Return ``{type: {original: replacement}}`` accumulated so far."""
         return self._mapper.mapping()
+
+    # --- v0.3 L4 seams (see docs/INTERFACES.md, "v0.3 L4 interfaces") --------
+
+    def anonymize_at(self, text: str, level: int) -> tuple[str, list[Span]]:
+        """Like :meth:`anonymize_with_spans`, but at an explicit ``level`` (1-3).
+
+        It shares this instance's mapping, so ``[PERSON_1]`` at level 3 and the
+        level-1 fake for the same original come from one consistent corpus
+        state. Calling it at ``self.level`` is exactly ``anonymize_with_spans``.
+        """
+        spans = self.detect(text)
+        return self.replace_spans(text, spans, level), spans
+
+    def detect(self, text: str) -> list[Span]:
+        """Return the spans veilkit detects in ``text`` (non-overlapping, by start).
+
+        Uses the corpus-learned terms from :meth:`fit` plus terms learned from
+        ``text`` itself, exactly as :meth:`anonymize` does. Registers nothing.
+        """
+        return self._detect(text, self._with_doc_terms(text))
+
+    def replace_spans(self, text: str, spans: Sequence[Span], level: int) -> str:
+        """Register ``spans`` (spans of ``text``) and replace them at ``level``.
+
+        Each span's value is observed first, so no fake can equal it. At level
+        3 each placeholder is remembered for :meth:`refill`. Overlapping spans
+        are skipped, as in ``apply_level``.
+        """
+        if level not in LEVELS:
+            raise ValueError(f"unknown level {level!r} (expected one of {sorted(LEVELS)})")
+        for span in spans:
+            self._mapper.observe(span.type, span.text)
+        out = apply_level(text, spans, level, self._mapper)
+        if level == 3:
+            pos = 0
+            for span in sorted(spans, key=lambda s: s.start):
+                if span.start < pos:
+                    continue
+                token = self._mapper.placeholder(span.type, span.text)  # a lookup by now
+                self._issued.setdefault(token, (span.type, span.text))
+                pos = span.end
+        return out
+
+    def issued_placeholders(self) -> frozenset[str]:
+        """Placeholder tokens (``"[PERSON_1]"``) this instance has produced at level 3."""
+        return frozenset(self._issued)
+
+    def refill(self, text: str) -> str:
+        """Replace every issued placeholder in ``text`` with its level-1 fake.
+
+        The fake is this instance's consistent L1 fake for the placeholder's
+        original value, so ``[PERSON_1]`` becomes the same fake person a level-1
+        run with the same salt (over the same corpus, in the same order) gives.
+        Tokens this instance did not issue are left unchanged.
+        """
+
+        def fill(m: re.Match[str]) -> str:
+            issued = self._issued.get(m.group(0))
+            if issued is None:
+                return m.group(0)
+            return replacement(Span(0, len(issued[1]), issued[0], issued[1]), 1, self._mapper)
+
+        return PLACEHOLDER_RE.sub(fill, text)
 
 
 def anonymize(
