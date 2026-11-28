@@ -29,6 +29,9 @@ Labeled (only when records carry ``entities``)
     ``recall_<TYPE>`` and ``recall`` (all types): share of gold entities
     overlapped by a detected span (higher is better).
     ``leak_rate_<TYPE>``: share of gold values still verbatim in the output.
+    At L1, ``leak_rate_DATE`` and ``leak_rate_MONEY`` are 1.0 by design (L1
+    keeps dates and amounts); the report marks them "kept by design at L1"
+    (``labeled.per_type[T].note`` and ``report["kept_by_design"]``).
     ``leak_rate``: the same over every type the level does not keep on purpose
     (L1 keeps DATE and MONEY), and ``leak_rate_structured`` over EMAIL, PHONE,
     SSN, CREDIT_CARD, IP_ADDRESS, URL, API_KEY, HANDLE and NUMBER_ID.
@@ -61,6 +64,19 @@ LEVEL_NAMES = {1: "pseudonymize", 2: "generalize", 3: "mask"}
 
 #: Types a level keeps on purpose (their "leaks" are by design, not failures).
 KEPT_BY_LEVEL: dict[int, tuple[str, ...]] = {1: ("DATE", "MONEY"), 2: (), 3: ()}
+
+
+def kept_note(level: int) -> str:
+    """The label for a type that ``level`` keeps on purpose (its leak is not a failure)."""
+    return f"kept by design at L{level}"
+
+
+#: Why a kept type's leak rate is expected, per level that keeps something.
+KEPT_EXPLANATION = {
+    1: "L1 keeps dates and amounts on purpose, so their leak rate is expected to be 1.0 "
+    "and is not a failure. They are excluded from leak_rate. Use L2 to generalize them "
+    "or L3 to mask them.",
+}
 
 EXAMPLES_WARNING = (
     "This report contains ORIGINAL sensitive text in its before/after examples "
@@ -211,6 +227,7 @@ def run_eval(
                 "leaked": leaked_n[t],
                 "leak_rate": _rate(leaked_n[t], gold_n[t]),
                 "kept_by_level": t in kept,
+                **({"note": kept_note(level)} if t in kept else {}),
             }
             for t in sorted(gold_n)
         }
@@ -278,6 +295,13 @@ def run_eval(
         "utility": utility,
         "detected_spans_by_type": dict(sorted(detected_by_type.items())),
         "kept_by_level": list(kept),
+        "kept_by_design": {
+            "types": list(kept),
+            "summary_keys": [f"leak_rate_{t}" for t in kept if f"leak_rate_{t}" in summary],
+            "note": KEPT_EXPLANATION.get(level, ""),
+        }
+        if kept
+        else None,
         "measured_not_guaranteed": True,
         "not_guaranteed": list(NOT_GUARANTEED),
     }
@@ -339,4 +363,4 @@ def _summary(*, records, labeled, canary_rows, planted, detected, utility) -> di
     return summary
 
 
-__all__ = ["EXAMPLES_WARNING", "NOT_GUARANTEED", "run_eval"]
+__all__ = ["EXAMPLES_WARNING", "KEPT_BY_LEVEL", "NOT_GUARANTEED", "kept_note", "run_eval"]

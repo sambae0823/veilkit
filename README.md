@@ -108,24 +108,52 @@ anonymizes them, and measures what got through. It writes `report.json` and a
 single self-contained `report.html` (summary tiles, per-type tables, a canary
 table, and a "What this does NOT guarantee" box), and prints a short summary.
 
-The excerpt below is **illustrative only**: it shows the shape of the
-terminal summary, not real results. Run `priveil demo` to produce actual
-numbers for the synthetic demo corpus.
+### Measured on the demo corpus
 
-```text
-$ priveil eval demo_out/corpus.jsonl --level 1 --out report/
-Measured privacy at L1 (measured on this input, not guaranteed):
-  canary_survival_EMAIL          0.000
-  canary_survival_PERSON_COMMON  0.040
-  canary_survival_PERSON_RARE    0.610
-  canary_survival_CODENAME       1.000
-  consistency                    1.000
-  leak_rate_EMAIL                0.000
-  leak_rate_PERSON               0.070
-  text_retention                 0.810
-  ... 31 more metrics in report.json
-wrote report/report.json and report/report.html
-```
+These numbers are copied from an actual `priveil demo` run (priveil 0.1.0).
+They are **measured on the synthetic demo corpus**: 300 fixed-seed, labeled
+support tickets, Slack messages and emails, with 300 planted canaries (one per
+record) and the demo's fixed salt. They are not a guarantee, and your data
+will score differently. Every row is a key of `report.json["summary"]`, so it
+can be used with `--fail-if`.
+
+| Summary key | What it measures | L1 | L2 | L3 |
+|---|---|---:|---:|---:|
+| `leak_rate_structured` | structured values (email, phone, SSN, card, IP, URL, API key, handle, ID) left verbatim | 0.000 | 0.000 | 0.000 |
+| `leak_rate_PERSON` | labeled person names left verbatim | 0.070 | 0.070 | 0.070 |
+| `leak_rate_DATE` | dates left verbatim (kept by design at L1) | 1.000 | 0.000 | 0.000 |
+| `leak_rate_MONEY` | amounts left verbatim (kept by design at L1) | 1.000 | 0.000 | 0.000 |
+| `leak_rate` | all labeled values left verbatim, excluding types the level keeps | 0.027 | 0.023 | 0.023 |
+| `canary_survival` | planted structured + common-name canaries that survived | 0.000 | 0.000 | 0.000 |
+| `canary_survival_PERSON_COMMON` | planted dictionary names that survived | 0.000 | 0.000 | 0.000 |
+| `canary_survival_PERSON_RARE` | planted rare names that survived (expected limitation) | 1.000 | 1.000 | 1.000 |
+| `canary_survival_CODENAME` | planted unknown codenames that survived (expected limitation) | 1.000 | 1.000 | 1.000 |
+| `recall` | labeled entities detected | 0.977 | 0.977 | 0.977 |
+| `recall_PERSON` | labeled person names detected | 0.930 | 0.930 | 0.930 |
+| `false_positive_rate` | detected spans matching no label | 0.000 | 0.000 | 0.000 |
+| `consistency` | values that always get the same replacement | 1.000 | 1.000 | 1.000 |
+| `text_retention` | token-level similarity to the original | 0.797 | 0.737 | 0.540 |
+| `length_ratio` | mean output length / input length | 1.041 | 1.043 | 0.897 |
+
+How to read it:
+
+- `leak_rate_DATE` and `leak_rate_MONEY` are 1.0 at L1 **by design**: L1
+  keeps dates and amounts, and the report labels them "kept by design at L1"
+  rather than as a failure. L2 generalizes them and L3 masks them.
+- About 7% of person names leak at every level. These are the deliberately
+  rare first names in the demo corpus that no name dictionary contains; the
+  `PERSON_RARE` and `CODENAME` canaries show the same gap.
+- **0 false positives is a property of the templated demo corpus**, not a
+  prediction. Its text is assembled from templates and every value they
+  insert is labeled, so there is little left for the detector to over-redact.
+  Real text will differ: expect some over-redaction and different recall.
+
+`make verify` enforces the v0.1 quality gates from
+[`docs/ACCEPTANCE.md`](docs/ACCEPTANCE.md) on this corpus with `--fail-if`:
+at L1, zero leaks and zero canary survival for the structured types,
+`leak_rate_PERSON` ≤ 0.10, `canary_survival_PERSON_COMMON` ≤ 0.10,
+`consistency` = 1.0 and `false_positive_rate` ≤ 0.05; at L3, zero leaks for
+every structured type. Any violation fails the build.
 
 `PERSON_RARE` and `CODENAME` canaries are reported as **expected
 limitations**: rare names outside the dictionary and codenames you did not
@@ -169,7 +197,7 @@ Read this before using priveil on anything that matters.
 
 ```console
 $ make install   # pip install -e '.[dev]'
-$ make verify    # lint → test → demo → build
+$ make verify    # lint → test → demo + quality gates → build
 ```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md) and

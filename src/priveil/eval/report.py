@@ -13,7 +13,7 @@ import json
 from html import escape
 from pathlib import Path
 
-from priveil.eval.runner import EXAMPLES_WARNING, NOT_GUARANTEED
+from priveil.eval.runner import EXAMPLES_WARNING, NOT_GUARANTEED, kept_note
 
 _CSS = """
 :root{
@@ -72,6 +72,8 @@ code{font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
   white-space:nowrap}
 .pill.limit{background:var(--warn-bg);color:var(--warn)}
 .pill.kept{background:var(--info-bg);color:var(--info)}
+tr.kept td{color:var(--muted)}
+.note{border-left:3px solid var(--info);padding:6px 12px;margin:12px 0 0;color:var(--muted)}
 .pill.ok{background:var(--good-bg);color:var(--good)}
 .pill.leak{background:var(--bad-bg);color:var(--bad)}
 .alert{border-radius:12px;padding:14px 18px;margin-bottom:20px;border:1px solid}
@@ -226,6 +228,7 @@ def _labeled_table(report: dict) -> str:
             "measured. Only canary survival applies.</p></section>"
         )
     rows = []
+    level = report.get("level", "?")
     for etype, row in labeled.get("per_type", {}).items():
         kept = row.get("kept_by_level")
         leak = row.get("leak_rate")
@@ -233,17 +236,22 @@ def _labeled_table(report: dict) -> str:
         rec = row.get("recall")
         rec_tone = _tone(rec, good=0.95, warn=0.8, higher_is_better=True)
         note = (
-            '<span class="pill kept">kept at this level</span>'
+            f'<span class="pill kept">{escape(str(row.get("note") or kept_note(level)))}</span>'
             if kept
             else ""
         )
+        tr = '<tr class="kept">' if kept else "<tr>"
         rows.append(
-            f"<tr><td><code>{escape(etype)}</code></td>"
+            f"{tr}<td><code>{escape(etype)}</code></td>"
             f'<td class="num">{row.get("gold", 0)}</td>'
             f'<td class="barcell">{_bar(rec, rec_tone)}</td>'
             f'<td class="num">{row.get("leaked", 0)}</td>'
             f'<td class="barcell">{_bar(leak, leak_tone)}</td><td>{note}</td></tr>'
         )
+    kept_info = report.get("kept_by_design") or {}
+    kept_html = (
+        f'<p class="note">{escape(str(kept_info["note"]))}</p>' if kept_info.get("note") else ""
+    )
     fp = labeled.get("false_positives", {})
     fp_types = ", ".join(
         f"<code>{escape(t)}</code> {n}" for t, n in fp.get("per_type", {}).items()
@@ -256,7 +264,7 @@ def _labeled_table(report: dict) -> str:
         "better).</p>"
         '<div class="scroll"><table><thead><tr><th>Type</th><th class="num">Labeled</th>'
         '<th>Recall</th><th class="num">Leaked</th><th>Leak rate</th><th></th></tr></thead>'
-        f"<tbody>{''.join(rows)}</tbody></table></div>"
+        f"<tbody>{''.join(rows)}</tbody></table></div>{kept_html}"
         f'<p class="sub" style="margin-top:12px">Over-redaction: {fp.get("spans", 0)} of '
         f'{fp.get("detected_spans", 0)} detected spans ({_pct(fp.get("rate"))}) match no label. '
         f"By type: {fp_types}.</p></section>"
@@ -299,8 +307,15 @@ def _guarantee(report: dict) -> str:
 
 
 def _summary_table(report: dict) -> str:
+    kept_keys = set((report.get("kept_by_design") or {}).get("summary_keys", ()))
+    label = escape(kept_note(report.get("level", "?")))
     rows = "".join(
-        f'<tr><td><code>{escape(k)}</code></td><td class="num">{escape(_num(v))}</td></tr>'
+        (
+            f'<tr class="kept"><td><code>{escape(k)}</code> <span class="pill kept">{label}</span>'
+            if k in kept_keys
+            else f"<tr><td><code>{escape(k)}</code>"
+        )
+        + f'</td><td class="num">{escape(_num(v))}</td></tr>'
         for k, v in report.get("summary", {}).items()
     )
     return (

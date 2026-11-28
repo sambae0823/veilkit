@@ -32,13 +32,13 @@ $ python -m venv .venv && . .venv/bin/activate
 $ make install      # pip install -e '.[dev]'
 $ make lint         # ruff check .
 $ make test         # pytest
-$ make demo         # priveil demo --out demo_out
+$ make demo         # priveil demo --out demo_out, then the L1/L3 --fail-if gates
 $ make verify       # lint → test → demo → build; CI runs this on 3.10–3.13
 ```
 
 `make verify` must pass before a change is merged. The demo step also checks
-the v0.1 quality gates on the synthetic corpus (see
-[`docs/ACCEPTANCE.md`](docs/ACCEPTANCE.md)).
+the v0.1 quality gates on the synthetic corpus (the `L1_GATES` and
+`L3_GATES` lists in the Makefile; see [`docs/ACCEPTANCE.md`](docs/ACCEPTANCE.md)).
 
 ## Code layout
 

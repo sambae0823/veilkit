@@ -210,3 +210,31 @@ def test_partial_survival_falls_back_for_non_name_kinds():
     canary = Canary("SSN", "000-12-3456", 0)
     assert canary_partially_survived(canary, "000123456")
     assert not canary_partially_survived(canary, "000-99-0000")
+
+
+@pytest.mark.parametrize(
+    ("kind", "value", "output", "expected"),
+    [
+        # A canary does not "survive" inside a longer value.
+        ("IP_ADDRESS", "192.0.2.1", "from 192.0.2.15 today", False),
+        ("IP_ADDRESS", "192.0.2.1", "from 1192.0.2.1 today", False),
+        ("IP_ADDRESS", "192.0.2.1", "from 192.0.2.1.", True),
+        ("IP_ADDRESS", "192.0.2.1", "(192.0.2.1)", True),
+        ("URL", "https://ab.example/x/1234", "see https://ab.example/x/12345", False),
+        ("URL", "https://ab.example/x/1234", "see https://ab.example/x/1234.", True),
+        ("EMAIL", "kalo.mira42@tenvor.example", "xkalo.mira42@tenvor.example", False),
+        ("EMAIL", "kalo.mira42@tenvor.example", "<kalo.mira42@tenvor.example>", True),
+        ("CODENAME", "Thornwick", "the Thornwicks launch", False),
+        ("CODENAME", "Thornwick", "the thornwick launch", True),
+        ("API_KEY", "sk-abc123", "key sk-abc1234", False),
+        # Numeric kinds: the digits-only match is boundary-aware too.
+        ("SSN", "000-12-3456", "id 9000123456", False),
+        ("SSN", "000-12-3456", "id 0001234567", False),
+        ("SSN", "000-12-3456", "id 000123456.", True),
+        ("PHONE", "(415) 555-0142", "call 4155550142 3", True),
+        ("PHONE", "(415) 555-0142", "ext 41555501425", False),
+        ("CREDIT_CARD", "4000 0012 3456 7899", "ref 40000012345678990", False),
+    ],
+)
+def test_survival_respects_word_and_number_boundaries(kind, value, output, expected):
+    assert canary_survived(Canary(kind, value, 0), output) is expected

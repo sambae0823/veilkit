@@ -14,9 +14,10 @@ def _fake_report(level):
         "summary": {
             "leak_rate": 0.02 * level,
             "leak_rate_EMAIL": 0.0,
-            "canary_survival_rate": 0.05 / level,
+            "canary_survival": 0.05 / level,
             "recall": 0.9,
-            "false_positive_share": 0.01,
+            "false_positive_spans": 0,
+            "false_positive_rate": 0.01,
             "text_retention": 1.0 - 0.2 * level,
             "consistency": 1.0,
             "records": 300,
@@ -91,9 +92,42 @@ def test_chart_metric_selection_prefers_headlines():
     numeric = [{k: float(v) for k, v in s.items() if not isinstance(v, bool)} for s in summaries]
     chosen = demo_runner.select_chart_metrics(numeric)
     keys = [key for _, key, _ in chosen]
-    assert keys[0] == "leak_rate"  # overall key beats leak_rate_EMAIL
+    assert keys == [
+        "leak_rate",  # the overall key, not leak_rate_EMAIL
+        "canary_survival",
+        "recall",
+        "false_positive_rate",  # not false_positive_spans, a count
+        "text_retention",
+        "consistency",
+    ]
     assert "records" not in keys  # outside [0, 1]
-    assert {"canary_survival_rate", "recall", "consistency"} <= set(keys)
+
+
+def test_chart_shows_the_intended_metrics_on_the_real_demo_reports():
+    """The chart keys must be real report.json summary keys, all of them present."""
+    corpus = generate_corpus()
+    summaries = [
+        demo_runner._numeric_summary(
+            demo_runner.eval_runner.run_eval(corpus, lv, salt=demo_runner.DEMO_SALT)
+        )
+        for lv in (1, 3)
+    ]
+    chosen = demo_runner.select_chart_metrics(summaries)
+    assert chosen == list(demo_runner.HEADLINES)
+
+
+def test_index_marks_kept_by_design_values():
+    reports = {
+        1: {
+            "summary": {"leak_rate_DATE": 1.0, "leak_rate_EMAIL": 0.0},
+            "kept_by_design": {"summary_keys": ["leak_rate_DATE"]},
+        },
+        3: {"summary": {"leak_rate_DATE": 0.0, "leak_rate_EMAIL": 0.0}, "kept_by_design": None},
+    }
+    page = demo_runner.render_index(reports, generate_corpus(n=5))
+    assert '<td class="num">1.000*</td>' in page
+    assert '<td class="num">0.000*</td>' not in page
+    assert "kept by design at L1" in page
 
 
 def test_chart_metric_selection_falls_back_to_unit_metrics():

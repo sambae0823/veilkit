@@ -22,7 +22,10 @@ def test_readme_has_required_sections():
     readme = _read("README.md")
     for heading in ("## 30-second quickstart", "## Levels", "## Limitations", "## Roadmap"):
         assert heading in readme
-    assert "illustrative" in readme.lower()
+    assert "measured on the synthetic demo corpus" in readme
+    assert "0 false positives is a property of the templated demo corpus" in readme
+    assert "Real text will differ" in readme
+    assert "illustrative" not in readme.lower()  # real numbers, not a mock-up
     for item in ("Presidio", "rare names", "differential privacy", "GDPR", "HIPAA"):
         assert item.lower() in readme.lower()
     for planned in ("L4", "L5", "dpmm", "benchmark"):
@@ -65,3 +68,17 @@ def test_makefile_verify_order():
     recipe = makefile.split("verify:", 1)[1]
     steps = [recipe.index(f"$(MAKE) {t}") for t in ("lint", "test", "demo", "build")]
     assert steps == sorted(steps)
+
+
+def test_readme_metric_names_are_real_summary_keys():
+    """Every key in the README's measured-results table is a real report.json summary key."""
+    from priveil.demo.corpus import generate_corpus
+    from priveil.demo.runner import DEMO_SALT
+    from priveil.eval.runner import run_eval
+
+    readme = _read("README.md")
+    section = readme.split("### Measured on the demo corpus", 1)[1].split("\n## ", 1)[0]
+    keys = re.findall(r"^\| `([A-Za-z_]+)` \|", section, re.MULTILINE)
+    assert len(keys) >= 10
+    summary = run_eval(generate_corpus(), 1, salt=DEMO_SALT)["summary"]
+    assert [k for k in keys if k not in summary] == []

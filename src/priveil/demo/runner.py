@@ -28,17 +28,18 @@ LEVEL_NAMES = {1: "pseudonymize", 2: "generalize", 3: "mask"}
 #: fake values of a synthetic corpus, so publishing it reveals nothing.
 DEMO_SALT = "priveil-demo"
 
-#: Headline metrics for the chart: (label, required key fragments, lower is
-#: better). The first summary key containing every fragment wins, preferring
-#: the shortest (overall rather than per-type) key.
-_HEADLINES: tuple[tuple[str, tuple[str, ...], bool], ...] = (
-    ("Leak rate", ("leak",), True),
-    ("Canary survival", ("canary", "surviv"), True),
-    ("Detection recall", ("recall",), False),
-    ("False-positive share", ("false", "positive"), True),
-    ("Text retention", ("retention",), False),
-    ("Consistency", ("consistency",), False),
-    ("Length ratio", ("length",), False),
+#: Headline metrics for the chart: (label, report.json summary key, lower is
+#: better). Keys are the exact names written by :func:`priveil.eval.runner.run_eval`.
+#: ``leak_rate`` excludes the types a level keeps on purpose (DATE and MONEY at L1).
+HEADLINES: tuple[tuple[str, str, bool], ...] = (
+    ("Leak rate", "leak_rate", True),
+    ("Structured leak rate", "leak_rate_structured", True),
+    ("PERSON leak rate", "leak_rate_PERSON", True),
+    ("Canary survival", "canary_survival", True),
+    ("Detection recall", "recall", False),
+    ("False-positive share", "false_positive_rate", True),
+    ("Text retention", "text_retention", False),
+    ("Consistency", "consistency", False),
 )
 _MAX_CHART_METRICS = 8
 
@@ -85,8 +86,8 @@ def select_chart_metrics(summaries: Sequence[Mapping[str, float]]) -> list[tuple
     """Pick the metrics to chart: ``[(label, summary_key, lower_is_better)]``.
 
     Only keys present in every summary with values in ``[0, 1]`` qualify.
-    Known headline metrics come first; if none is found, the first qualifying
-    keys in sorted order are used.
+    The :data:`HEADLINES` keys are used, in order, when they qualify; if none
+    does, the first qualifying keys in sorted order are used.
     """
     if not summaries:
         return []
@@ -95,17 +96,17 @@ def select_chart_metrics(summaries: Sequence[Mapping[str, float]]) -> list[tuple
         common &= set(s)
     unit = sorted(k for k in common if all(0.0 <= s[k] <= 1.0 for s in summaries))
 
-    chosen: list[tuple[str, str, bool]] = []
-    used: set[str] = set()
-    for label, fragments, lower_better in _HEADLINES:
-        matches = [k for k in unit if k not in used and all(f in k.lower() for f in fragments)]
-        if matches:
-            key = min(matches, key=lambda k: (len(k), k))
-            chosen.append((label, key, lower_better))
-            used.add(key)
+    qualifying = set(unit)
+    chosen = [(label, key, lower) for label, key, lower in HEADLINES if key in qualifying]
     if not chosen:
         chosen = [(k, k, False) for k in unit[:_MAX_CHART_METRICS]]
     return chosen[:_MAX_CHART_METRICS]
+
+
+def _kept_keys(report: Mapping) -> set[str]:
+    """Summary keys the report marks as kept by design at its level."""
+    kept = report.get("kept_by_design") if isinstance(report, Mapping) else None
+    return set(kept.get("summary_keys", ())) if isinstance(kept, Mapping) else set()
 
 
 def _fmt(value: float | None) -> str:
@@ -239,11 +240,24 @@ def render_index(reports: Mapping[int, Mapping], corpus: Sequence[Mapping]) -> s
 
     all_keys = sorted({k for s in summaries for k in s})
     head = "".join(f'<th class="num">L{lv}</th>' for lv in levels)
+    kept = [_kept_keys(reports[lv]) for lv in levels]
     rows = "".join(
         f"<tr><td><code>{esc(k)}</code></td>"
-        + "".join(f'<td class="num">{_fmt(s.get(k))}</td>' for s in summaries)
+        + "".join(
+            f'<td class="num">{_fmt(s.get(k))}{"*" if k in kept[i] else ""}</td>'
+            for i, s in enumerate(summaries)
+        )
         + "</tr>"
         for k in all_keys
+    )
+    kept_levels = [lv for lv, keys in zip(levels, kept, strict=True) if keys]
+    kept_footnote = (
+        '<p class="muted">* kept by design at '
+        + ", ".join(f"L{lv}" for lv in kept_levels)
+        + " (L1 keeps dates and amounts), so a leak rate of 1.0 there is expected and "
+        "not a failure.</p>"
+        if kept_levels
+        else ""
     )
     entity_rows = "".join(
         f'<tr><td>{esc(str(t))}</td><td class="num">{c}</td></tr>'
@@ -276,6 +290,7 @@ def render_index(reports: Mapping[int, Mapping], corpus: Sequence[Mapping]) -> s
 <h2>All summary metrics</h2>
 <details><summary>{len(all_keys)} metrics</summary>
 <table><thead><tr><th>metric</th>{head}</tr></thead><tbody>{rows}</tbody></table>
+{kept_footnote}
 </details>
 </section>
 

@@ -204,17 +204,37 @@ def insert_canaries(
     return out, planted
 
 
-def _digit_runs(text: str) -> list[str]:
-    """Digits-only form of every number-like run (digits joined by separators)."""
-    return [
-        re.sub(r"\D", "", m.group())
-        for m in re.finditer(r"\d(?:[\d \t().+\-]*\d)?", text)
-    ]
+#: Characters allowed between the digits of a number (``415.555-0142``, ``(415) 555 0142``).
+_DIGIT_SEP = r"[ \t().+\-]*"
+
+
+def _bounded(pattern: str, value: str) -> str:
+    """Wrap ``pattern`` so it cannot extend into a longer word or number.
+
+    A side gets a boundary only when ``value`` starts (or ends) with a word
+    character, so ``192.0.2.1`` does not match inside ``192.0.2.15`` while a
+    value such as ``(415) 555-0142`` still matches after any character.
+    """
+    head = r"(?<!\w)" if value[:1].isalnum() or value[:1] == "_" else ""
+    tail = r"(?!\w)" if value[-1:].isalnum() or value[-1:] == "_" else ""
+    return f"{head}{pattern}{tail}"
+
+
+def _digits_pattern(digits: str) -> str:
+    """Regex for ``digits`` with optional separators, not touching other digits."""
+    return r"(?<!\d)" + _DIGIT_SEP.join(digits) + r"(?!\d)"
 
 
 def canary_survived(canary: Canary, output: str) -> bool:
-    """Exact case-insensitive match; numeric kinds also match digits-only."""
-    if canary.value.lower() in output.lower():
+    """Exact case-insensitive match; numeric kinds also match digits-only.
+
+    Matches are boundary-aware: the value must not be part of a longer word or
+    number (``192.0.2.1`` does not survive inside ``192.0.2.15``, and the
+    digits of ``000-12-3456`` do not survive inside ``9000123456``).
+    """
+    if not canary.value:
+        return False
+    if re.search(_bounded(re.escape(canary.value), canary.value), output, re.IGNORECASE):
         return True
     if canary.kind in NUMERIC_KINDS:
         digits = re.sub(r"\D", "", canary.value)
@@ -223,7 +243,7 @@ def canary_survived(canary: Canary, output: str) -> bool:
         targets = {digits}
         if canary.kind == "PHONE" and len(digits) > 10:
             targets.add(digits[-10:])  # the national number without the country code
-        return any(t in run for run in _digit_runs(output) for t in targets)
+        return any(re.search(_digits_pattern(t), output) for t in targets)
     return False
 
 

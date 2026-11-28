@@ -216,3 +216,29 @@ def test_cli_eval_writes_reports_and_applies_fail_if(tmp_path, monkeypatch, caps
     code = main(["eval", str(src), "--out", str(out), "--fail-if", "leak_rate_PERSON>0"])
     assert code == 1
     assert "fail-if violated" in capsys.readouterr().err
+
+
+def test_l1_marks_date_and_money_as_kept_by_design_not_failure():
+    report = runner.run_eval(_labeled_corpus(), 1, salt="s", seed=0)
+    date = report["labeled"]["per_type"]["DATE"]
+    assert date["kept_by_level"] is True and date["note"] == "kept by design at L1"
+    assert "note" not in report["labeled"]["per_type"]["EMAIL"]
+    kept = report["kept_by_design"]
+    assert kept["types"] == ["DATE", "MONEY"]
+    assert kept["summary_keys"] == ["leak_rate_DATE"]  # MONEY is not labeled in this corpus
+    assert "not a failure" in kept["note"]
+    # The numeric value stays honest, and the overall leak_rate leaves kept types out.
+    assert report["summary"]["leak_rate_DATE"] == date["leak_rate"]
+
+    page = render_html(report)
+    assert page.count("kept by design at L1") == 2  # labeled table + summary table
+    assert '<tr class="kept"><td><code>DATE</code>' in page
+    assert "not a failure" in page
+
+
+@pytest.mark.parametrize("level", [2, 3])
+def test_l2_l3_keep_nothing_by_design(level):
+    report = runner.run_eval(_labeled_corpus(), level, salt="s", seed=0)
+    assert report["kept_by_design"] is None
+    assert all("note" not in row for row in report["labeled"]["per_type"].values())
+    assert "kept by design" not in render_html(report)

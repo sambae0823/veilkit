@@ -30,7 +30,8 @@ First pre-release. Not yet published to PyPI.
   `--mapping-out` re-identification key (written owner-readable only, with a
   warning).
 - Python API: `anonymize()` and `Anonymizer`.
-- CI on Python 3.10–3.13 running `make verify`.
+- CI on Python 3.10–3.13 running `make verify`, which enforces the v0.1
+  quality gates on the demo corpus with `--fail-if` at L1 and L3.
 
 ### Notes
 - Privacy is **measured, not guaranteed**. There is no formal differential
