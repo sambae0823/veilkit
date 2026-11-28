@@ -220,10 +220,19 @@ def test_eval_level4_unreachable_server_reports_every_record_as_fallback(
     assert "l4_meaning_similarity_mean" not in report["summary"]
 
 
-def test_eval_embed_model_none_skips_similarity_without_a_call(tmp_path, no_network):
-    args = cli.build_parser().parse_args(["eval", "x", "--level", "4", "--embed-model", "none"])
-    assert cli._embedder(args) is None
-    assert no_network == []
+def test_eval_embed_model_none_skips_similarity_without_a_call(tmp_path, capsys, no_network):
+    src = _jsonl(tmp_path / "in.jsonl")
+    argv = ["eval", str(src), "--level", "4", "--embed-model", "none", "--out", str(tmp_path)]
+    assert cli.main(argv) == 0
+    assert "meaning-similarity metrics skipped" not in capsys.readouterr().err
+    assert not any(u.endswith("/api/embed") for u in no_network)
+
+
+def test_eval_remote_llm_warns_once(tmp_path, capsys, no_network):
+    src = _jsonl(tmp_path / "in.jsonl")
+    argv = ["eval", str(src), "--level", "4", "--out", str(tmp_path)]
+    assert cli.main([*argv, "--llm-url", "http://10.0.0.7:11434", "--allow-remote-llm"]) == 0
+    assert capsys.readouterr().err.count("NON-LOOPBACK") == 1
 
 
 # --- Python API: Anonymizer(level=4, llm=...) -----------------------------------

@@ -425,9 +425,12 @@ def _cmd_eval(args: argparse.Namespace) -> int:
     records, _kind = read_records(args.input, args.field)
     l4: dict = {}
     if args.level == 4:
+        embed_model = args.embed_model.strip()
+        skip_embed = embed_model.lower() in ("", "none")
+        inner = _inner_backend(args, embed_model=None if skip_embed else embed_model)
         l4 = {
-            "llm": _backend(args, _inner_backend(args)),
-            "embedder": _embedder(args),
+            "llm": _backend(args, inner),
+            "embedder": None if skip_embed else _embedder(args, inner),
             "l4_settings": _l4_settings(args),
         }
     report = run_eval(
@@ -460,19 +463,18 @@ def _cmd_eval(args: argparse.Namespace) -> int:
     return 1 if violations else 0
 
 
-def _embedder(args: argparse.Namespace):
+def _embedder(args: argparse.Namespace, inner):
     """The embedding backend for the L4 similarity metrics, or None (keys omitted).
 
-    One probe call is made up front, so a missing embedding model is reported now
-    (and the metrics skipped) instead of after a long run.
+    ``inner`` is the chat backend, built with ``--embed-model`` as its embedding
+    model. One probe call is made up front, so a missing embedding model is
+    reported now (and the metrics skipped) instead of after a long run.
     """
     from veilkit import llm
 
     if _llm_api(args) == "fake":
         return llm.FakeEmbedder()
-    if args.embed_model.strip().lower() in ("", "none"):
-        return None
-    embedder = _inner_backend(args, embed_model=args.embed_model)
+    embedder = inner
     try:
         embedder.embed(["veilkit embedding check"])
     except llm.LLMError as exc:
