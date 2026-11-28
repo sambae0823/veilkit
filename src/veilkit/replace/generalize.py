@@ -69,7 +69,7 @@ def money_range(value: str) -> str | None:
         hi = lo * 10
     lo_s, hi_s = _short(lo), _short(hi)
     pre, post = parsed.pre, parsed.post
-    if pre in ("$", "€", "£"):
+    if pre and not pre[-1].isalpha():  # a symbol: "$", "€", "R$", "¥"
         return f"{pre}{lo_s}–{pre}{hi_s}"
     if pre:
         return f"{pre} {lo_s}–{hi_s}"

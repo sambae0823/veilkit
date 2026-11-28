@@ -93,7 +93,7 @@ def detect(text, *, gazetteer: Sequence[tuple[EntityType, str]] | None = None,
 | `detectors/gazetteer.py` | `detect_gazetteer(text, terms) -> list[Span]` | `source="gazetteer"` |
 | `detectors/presidio.py` | `detect_presidio(text) -> list[Span]` | raises `PresidioUnavailableError(INSTALL_HINT)` when the extra is missing |
 | `detectors/overlap.py` | `resolve_overlaps(spans) -> list[Span]` | longest first, then `TYPE_PRIORITY`, then earlier start; sorted by start |
-| `detectors/money.py` | `detect_money(text) -> list[Span]` | MONEY spans, each a whole amount (US `1,234.56`, European `1.234,56`, space-grouped `1 234,56`, plain; symbol/code before or after; `k`/`M`) |
+| `detectors/money.py` | `detect_money(text) -> list[Span]` | MONEY spans, each a whole amount (US `1,234.56`, European `1.234,56`, space-grouped `1 234,56`, Swiss `1’250.50`/`1'250.50`, Indian `1,25,000`, plain; a symbol such as `$ € £ ¥ ₹ ₩ ₽ ₺ R$` or an upper-case ISO code such as `USD JPY CHF` before or after, with or without a space; `k`/`M`) |
 | `detectors/money.py` | `parse_money(text) -> MoneyAmount \| None` | the amount's verbatim parts (currency, spacing, separators, precision, suffix), `.value: Decimal`, `.key` (`"USD\|1200"`) and `.render(shown) -> str` in the same format |
 
 `LearnedTerms` is a dataclass with `names: set[str]` and `orgs: set[str]`.
