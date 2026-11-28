@@ -87,6 +87,10 @@ LLM_TIMEOUT ?= 60
 LLM_STRIDE ?= 1
 LLM_OUT ?= $(DEMO_OUT)/llm
 LLM_GATES ?= $(L4_LLM_GATES)
+# Optional on-disk reply cache (--llm-cache): a rerun with the same settings replays
+# the model replies instead of calling the model again. It holds model output derived
+# from masked text; keep it private.
+LLM_CACHE ?=
 
 .PHONY: install lint test demo build verify verify-llm
 
@@ -135,5 +139,5 @@ verify-llm:
 	veilkit demo --out $(DEMO_OUT)
 	mkdir -p $(LLM_OUT)
 	awk '(NR - 1) % $(LLM_STRIDE) == 0' $(DEMO_OUT)/corpus.jsonl > $(LLM_OUT)/corpus.jsonl
-	veilkit eval $(LLM_OUT)/corpus.jsonl --level 4 --l4-mode outline --llm $(LLM_MODEL) --llm-url $(LLM_URL) --embed-model $(EMBED_MODEL) --llm-timeout $(LLM_TIMEOUT) --salt $(GATE_SALT) --out $(LLM_OUT) $(LLM_GATES)
+	veilkit eval $(LLM_OUT)/corpus.jsonl --level 4 --l4-mode outline --llm $(LLM_MODEL) --llm-url $(LLM_URL) --embed-model $(EMBED_MODEL) --llm-timeout $(LLM_TIMEOUT) $(if $(LLM_CACHE),--llm-cache $(LLM_CACHE)) --salt $(GATE_SALT) --out $(LLM_OUT) $(LLM_GATES)
 	@echo "L4 verify-llm $(if $(strip $(LLM_GATES)),gates passed,metrics reported (LLM_GATES is empty: nothing gated)) ($(LLM_MODEL), outline mode)"

@@ -214,7 +214,7 @@ def test_html_l4_section(report):
     assert "Canaries: rewritten vs fallback" in html
     copy_table = html[html.index("Copying") : html.index("Guards and re-scan")]
     rows = re.findall(r"<tr><td>.*?</tr>", copy_table)
-    assert len(rows) == 4
+    assert len(rows) == 6  # incl. the reported unbroken longest-run rows
     assert all("fell back</span>" in row for row in rows)  # fallback rate on every row
     for case in INJECTION_NAMES:
         assert f"<code>{case}</code>" in html

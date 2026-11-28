@@ -321,3 +321,54 @@ def test_every_item7_key_without_embedder():
     s = summary([ORIGINAL, ORIGINAL], [rewritten(), fallback()])
     for key in ITEM7_KEYS:
         assert key in s, key
+
+
+# ------------------------------------------------------------------ refilled values break runs
+
+
+def test_refilled_values_break_copy_runs_like_the_guard():
+    # A shifted date can keep its year and month ("2025-02-21" -> "2025-02-07"), so the
+    # refilled fake extends a copied run at its edge: 4 copied words + "2025 02" = 6.
+    original = "Sorry, we moved the review to 2025-02-21 because of travel."
+    masked = "Sorry, we moved the review to [DATE_1] because of travel."
+    rewrite = "Heads up: we moved the review to [DATE_1] for travel reasons."
+    output = rewrite.replace("[DATE_1]", "2025-02-07")
+    r = rewritten(masked=masked, rewrite=rewrite, output=output)
+    assert m.copy_stats(original, output)[1] == 7  # "we moved the review to 2025 02"
+    assert m.longest_copy_broken(r) == 5  # "we moved the review to"
+    s = summary([original], [r])
+    assert s["l4_longest_copy_max"] == 5
+    assert s["l4_longest_copy_max_unbroken"] == 7
+    assert s["l4_longest_copy_p95_unbroken"] == 7.0
+    assert s["l4_longest_copy_max_all_unbroken"] == 7
+
+
+def test_copied_wording_still_counts_when_runs_are_broken():
+    original = "please send the quarterly billing report and the audit notes to Dana today"
+    masked = "please send the quarterly billing report and the audit notes to [PERSON_1] today"
+    rewrite = "Please send the quarterly billing report and the audit notes to [PERSON_1]."
+    r = rewritten(masked=masked, rewrite=rewrite, output=rewrite.replace("[PERSON_1]", "Alex"))
+    assert m.longest_copy_broken(r) == 11
+    assert summary([original], [r])["l4_longest_copy_max"] == 11
+
+
+def test_fallback_records_break_runs_at_placeholders_only():
+    fb = fallback()
+    assert m.longest_copy_broken(fb) == max(
+        len(seg.split()) for seg in m.PLACEHOLDER_RE.split(fb.masked)[0::3]
+    )
+
+
+def test_eval_with_the_fake_backend_reports_both_definitions():
+    from veilkit.demo.corpus import generate_corpus
+    from veilkit.eval.runner import run_eval
+    from veilkit.llm import FakeBackend, template_reply
+
+    report = run_eval(
+        generate_corpus(n=20), 4, salt="s", llm=FakeBackend(template_reply), injections=False
+    )
+    s = report["summary"]
+    for key in ("l4_longest_copy_p95", "l4_longest_copy_max"):
+        for suffix in ("", "_all"):
+            assert f"{key}{suffix}" in s and f"{key}{suffix}_unbroken" in s
+    assert s["l4_longest_copy_max"] <= s["l4_longest_copy_max_unbroken"]

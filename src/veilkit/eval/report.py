@@ -318,6 +318,18 @@ _L4_COPY_ROWS: tuple[tuple[str, str, str | None, bool], ...] = (
     ("Copy rate (original 8-grams surviving)", "l4_copy_rate", "l4_copy_rate_all", True),
     ("Longest copied run, p95 (words)", "l4_longest_copy_p95", "l4_longest_copy_p95_all", False),
     ("Longest copied run, max (words)", "l4_longest_copy_max", "l4_longest_copy_max_all", False),
+    (
+        "Longest run, p95, refilled values not breaking runs (reported)",
+        "l4_longest_copy_p95_unbroken",
+        "l4_longest_copy_p95_all_unbroken",
+        False,
+    ),
+    (
+        "Longest run, max, refilled values not breaking runs (reported)",
+        "l4_longest_copy_max_unbroken",
+        "l4_longest_copy_max_all_unbroken",
+        False,
+    ),
     ("8-gram share, masked input vs rewrite", "l4_share8", None, True),
 )
 

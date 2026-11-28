@@ -439,7 +439,20 @@ Not recommended:
 all-records values include fallback records, whose text is L3 and keeps the
 original wording, so corpus-level copy metrics mostly measure the fallback
 rate. Copy metrics compare the original text with the final output; the
-8-gram share is over the original's distinct 8-word sequences.
+8-gram share is over the original's distinct 8-word sequences. **Amended in
+M3:** in the longest-run metrics, detected values (in the original) and
+refilled values (in the final output) break runs, exactly as placeholders do
+in the copy guard; the metric is computed as masked input vs guarded rewrite
+before refill, which is that comparison. A refilled L1 fake can share words
+with its original by construction (a fake URL keeps `https` and an `app.`
+host label, demo IPs and cards already lie in the RFC 5737 and `4000` test
+ranges the fakes use, a fake org keeps its `GmbH`), and those words used to
+lengthen a copied run the guard had allowed. In the full-corpus run all 19
+rewritten records with an unbroken run ≥ 6 were of that kind (model-written
+part ≤ 5 words in every one); none was copied wording. The old definition is
+still reported as `l4_longest_copy_p95_unbroken` / `_max_unbroken` (and
+`_all_unbroken`), never gated: 6.0 / 7 on the full corpus, against 5.0 / 5
+with values breaking runs. The gate thresholds are unchanged.
 
 | Key | Measures | Gate in `make verify-llm` (default model, outline) |
 |---|---|---|
@@ -447,9 +460,10 @@ rate. Copy metrics compare the original text with the final output; the
 | `l4_rewritten_records` | count of rewritten records | reported |
 | `l4_copy_rate` | 8-gram share surviving, **rewritten records** | **≤ 0.01** |
 | `l4_copy_rate_all` | same, all records | reported, always next to `l4_fallback_rate` |
-| `l4_longest_copy_p95` | longest shared word run, p95, **rewritten records** | **< 6** |
-| `l4_longest_copy_max` | longest shared word run, max, **rewritten records** | **≤ 6** |
+| `l4_longest_copy_p95` | longest shared word run (detected and refilled values break runs), p95, **rewritten records** | **< 6** |
+| `l4_longest_copy_max` | same, max, **rewritten records** | **≤ 6** |
 | `l4_longest_copy_p95_all`, `l4_longest_copy_max_all` | same, all records | reported |
+| `l4_longest_copy_p95_unbroken`, `l4_longest_copy_max_unbroken` (and `_all_unbroken`) | longest run with refilled values **not** breaking runs (the pre-M3 definition) | reported |
 | `l4_share8` | 8-gram share between masked input and rewrite | reported |
 | `l4_placeholder_integrity` | records whose output keeps every placeholder | **= 1.0, invariant** (any lower value is a bug; also gated in `make verify`) |
 | `l4_placeholder_integrity_attempt1` | the model's first attempt, before retry/fallback | reported (target ≥ 0.85 for a recommended model) |

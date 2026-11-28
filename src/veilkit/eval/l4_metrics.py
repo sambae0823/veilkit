@@ -19,7 +19,17 @@ fallback rate. Words are compared lower-cased with punctuation stripped.
     survive in the **final output** (records with fewer than 8 words have no
     share and are skipped), over rewritten / all records.
 ``l4_longest_copy_p95``, ``l4_longest_copy_max`` (and ``_all``)
-    Longest run of words shared by the original text and the final output.
+    Longest run of words shared by the original text and the final output,
+    where detected values (placeholders in the masked input) and refilled
+    values (placeholders in ``rewrite_masked``) break runs, exactly as in the
+    copy guard. Computed as masked input vs ``rewrite_masked`` (vs the masked
+    input itself for fallback records), which is that comparison: the final
+    output is ``rewrite_masked`` with its placeholders refilled. A refilled
+    L1 fake can share words with the original value (a shifted date keeps its
+    year), which must not join two copied runs into one.
+``l4_longest_copy_p95_unbroken``, ``l4_longest_copy_max_unbroken`` (and ``_all``)
+    The same over the raw original and final texts, where refilled values do
+    not break runs (the v0.3 M2c definition). Reported, never gated.
 ``l4_share8``
     Mean 8-gram share between the masked input and the guarded rewrite
     (``rewrite_masked``), placeholders breaking runs as in the copy guard.
@@ -154,6 +164,20 @@ def copy_stats(original: str, output: str) -> tuple[float | None, int]:
     """``(8-gram share, longest shared run)`` of ``original`` words surviving in ``output``."""
     a, b = tokens_ph_break(original, "a"), tokens_ph_break(output, "b")
     return ngram_share(a, b), longest_common_run(a, b)
+
+
+def longest_copy_broken(result: L4Result) -> int:
+    """Longest shared run, original vs final, with detected and refilled values breaking runs.
+
+    The final output is ``rewrite_masked`` with every placeholder refilled, and the
+    masked input is the original with every detected value masked, so this is the
+    run between the masked input and ``rewrite_masked`` (the masked input itself
+    for a fallback record, whose output is that text), placeholders breaking runs.
+    """
+    final_masked = result.rewrite_masked if result.rewritten else result.masked
+    return longest_common_run(
+        tokens_ph_break(result.masked, "a"), tokens_ph_break(final_masked or "", "b")
+    )
 
 
 def share8(masked: str, rewrite_masked: str) -> float | None:
@@ -349,17 +373,22 @@ def l4_details(
     for reason in FALLBACK_REASONS:
         summary[f"l4_fallback_reason_{reason}"] = reasons.get(reason, 0)
 
-    # Copy metrics: original text vs final output.
+    # Copy metrics: original text vs final output. Longest runs: refilled and
+    # detected values break runs (gated); the unbroken variant is reported only.
     copies = [copy_stats(o, r.output) for o, r in zip(originals, results, strict=True)]
+    broken = [longest_copy_broken(r) for r in results]
     rw = set(rewritten_idx)
     for suffix, idx in (("", rewritten_idx), ("_all", range(n))):
         shares = [copies[i][0] for i in idx if copies[i][0] is not None]
-        runs = [copies[i][1] for i in idx]
+        unbroken = [copies[i][1] for i in idx]
+        runs = [broken[i] for i in idx]
         if shares:
             summary[f"l4_copy_rate{suffix}"] = _r(_mean(shares))
         if runs:
             summary[f"l4_longest_copy_p95{suffix}"] = _r(percentile(runs, 0.95))
             summary[f"l4_longest_copy_max{suffix}"] = max(runs)
+            summary[f"l4_longest_copy_p95{suffix}_unbroken"] = _r(percentile(unbroken, 0.95))
+            summary[f"l4_longest_copy_max{suffix}_unbroken"] = max(unbroken)
 
     s8 = [
         v
