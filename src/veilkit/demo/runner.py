@@ -30,7 +30,7 @@ DEMO_SALT = "veilkit-demo"
 
 #: Headline metrics for the chart: (label, report.json summary key, lower is
 #: better). Keys are the exact names written by :func:`veilkit.eval.runner.run_eval`.
-#: ``leak_rate`` excludes the types a level keeps on purpose (DATE at L1).
+#: ``leak_rate`` excludes the types a level keeps on purpose (none since v0.2).
 HEADLINES: tuple[tuple[str, str, bool], ...] = (
     ("Leak rate", "leak_rate", True),
     ("Structured leak rate", "leak_rate_structured", True),

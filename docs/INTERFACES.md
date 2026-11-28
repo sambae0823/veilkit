@@ -81,6 +81,8 @@ def detect(text, *, gazetteer: Sequence[tuple[EntityType, str]] | None = None,
 | File | Function | Returns |
 |---|---|---|
 | `detectors/regex.py` | `detect_regex(text) -> list[Span]` | raw matches, which may overlap |
+| `detectors/dates.py` | `detect_dates(text) -> list[Span]` | v0.2 date/time matches (called by `detect_regex`); times are `DATE` |
+| `detectors/dates.py` | `match_date(value) -> DateMatch \| None` | full parse of one detected date/time value |
 | `detectors/names.py` | `detect_names(text) -> list[Span]` | PERSON spans, `source="names"` |
 | `detectors/orgs.py` | `detect_orgs(text) -> list[Span]` | standalone ORG spans (legal suffixes, contextual cues), `source="orgs"`; may overlap |
 | `detectors/orgs.py` | `org_core(name) -> str` | the name without its legal suffix ("Orvantis Inc." -> "Orvantis") |
@@ -109,6 +111,7 @@ class Mapper:
     def __init__(self, salt: str | None = None)   # None -> random salt, never persisted
     def fake(self, entity_type, original) -> str   # consistent, token-wise for names
     def placeholder(self, entity_type, original) -> str   # "[PERSON_3]"
+    def date_shift(self) -> DateShift                     # v0.2: per-salt L1 date/time shift
     def mapping(self) -> dict[str, dict[str, str]]        # {type: {original: fake}}
 ```
 
@@ -118,6 +121,19 @@ class Mapper:
 from `HMAC(salt, MONEY|key)`. The same normalized value gets the same factor; the
 fake keeps the original format and never equals (or contains) an observed
 original amount. `Mapper` holds one and uses it for `fake(MONEY, …)`.
+`replace/dates.py` (v0.2): the L1 date shift and the L2 date generalization.
+The rules (format preservation, year-less dates, quarters, times, fallbacks)
+are documented in the module docstring.
+```python
+@dataclass(frozen=True)
+class DateShift:            # days: nonzero, ±1..364; hours: 1..23
+    days: int; hours: int
+    @classmethod
+    def from_seed(cls, seed: int) -> DateShift
+    quarters: int           # property: whole quarters, never 0
+def shift_date(value: str, shift: DateShift) -> str   # original format, never verbatim
+def generalize_date(value: str) -> str | None         # "Month YYYY" / "Month" / "YYYY" / part of day
+```
 
 `replace/levels.py`
 ```python

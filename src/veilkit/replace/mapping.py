@@ -20,8 +20,7 @@ from veilkit.detectors._words import CORP_SUFFIXES, ROLE_WORDS, words
 from veilkit.detectors.learn import org_label
 from veilkit.detectors.money import parse_money
 from veilkit.detectors.names import is_first_name
-from veilkit.replace import fakes
-from veilkit.replace.generalize import generalize_date
+from veilkit.replace import dates, fakes
 from veilkit.replace.money import MoneyFaker
 from veilkit.types import EntityType
 
@@ -397,10 +396,14 @@ class Mapper:
                 for i, w in enumerate(words)
             )
         if et is EntityType.DATE:
-            return generalize_date(original) or "[DATE]"
+            return dates.shift_date(original, self.date_shift())
         if et is EntityType.MONEY:
             return self._money.fake(original) or "[MONEY]"
         raise ValueError(f"unsupported entity type: {et}")  # pragma: no cover
+
+    def date_shift(self) -> dates.DateShift:
+        """The corpus-wide L1 date/time shift for this salt (deterministic, never 0 days)."""
+        return dates.DateShift.from_seed(self._seed("DATE_SHIFT", "corpus"))
 
     def placeholder(self, entity_type: EntityType, original: str) -> str:
         """Return the consistently numbered L3 placeholder, e.g. ``[PERSON_3]``."""

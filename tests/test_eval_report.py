@@ -82,13 +82,13 @@ def test_run_eval_summary_and_sections():
     # labeled metrics
     assert s["recall_EMAIL"] == 1.0 and s["leak_rate_EMAIL"] == 0.0
     assert s["leak_rate_SSN"] == 0.0 and s["leak_rate_API_KEY"] == 0.0
-    assert s["recall_DATE"] == 0.0 and s["leak_rate_DATE"] == 1.0  # fake keeps dates
-    assert report["labeled"]["per_type"]["DATE"]["kept_by_level"] is True
+    assert s["recall_DATE"] == 0.0 and s["leak_rate_DATE"] == 1.0  # the fake misses dates
+    assert report["labeled"]["per_type"]["DATE"]["kept_by_level"] is False
     # "Quorline Talvorre" is not in the dictionary: 4 of 12 PERSON values leak
     assert s["leak_rate_PERSON"] == pytest.approx(4 / 12, abs=1e-6)
     assert s["leak_rate_structured"] == 0.0
-    # overall leak rate leaves out DATE, which L1 keeps on purpose: 4 of 32 values
-    assert s["leak_rate"] == pytest.approx(4 / 32, abs=1e-6)
+    # L1 shifts dates, so the overall leak rate counts them: 4 names + 8 dates of 40 values
+    assert s["leak_rate"] == pytest.approx(12 / 40, abs=1e-6)
     assert s["recall"] == pytest.approx(28 / 40, abs=1e-6)  # rare names and dates missed
     assert s["false_positive_spans"] == 0 and s["false_positive_rate"] == 0.0
 
@@ -218,22 +218,20 @@ def test_cli_eval_writes_reports_and_applies_fail_if(tmp_path, monkeypatch, caps
     assert "fail-if violated" in capsys.readouterr().err
 
 
-def test_l1_marks_date_as_kept_by_design_not_failure():
+def test_l1_does_not_mark_dates_as_kept_by_design():
+    # v0.2: L1 shifts dates, so a DATE leak is a real failure, never "kept by design".
     report = runner.run_eval(_labeled_corpus(), 1, salt="s", seed=0)
     date = report["labeled"]["per_type"]["DATE"]
-    assert date["kept_by_level"] is True and date["note"] == "kept by design at L1"
-    assert "note" not in report["labeled"]["per_type"]["EMAIL"]
-    kept = report["kept_by_design"]
-    assert kept["types"] == ["DATE"]  # L1 replaces MONEY, so it is measured, not kept
-    assert kept["summary_keys"] == ["leak_rate_DATE"]
-    assert "not a failure" in kept["note"]
-    # The numeric value stays honest, and the overall leak_rate leaves kept types out.
+    assert date["kept_by_level"] is False and "note" not in date
+    assert report["kept_by_design"] is None  # v0.2: L1 shifts dates and replaces amounts
+    kept = report["kept_by_design"] or {}
+    assert "DATE" not in kept.get("types", [])
+    assert "leak_rate_DATE" not in kept.get("summary_keys", [])
     assert report["summary"]["leak_rate_DATE"] == date["leak_rate"]
 
     page = render_html(report)
-    assert page.count("kept by design at L1") == 2  # labeled table + summary table
-    assert '<tr class="kept"><td><code>DATE</code>' in page
-    assert "not a failure" in page
+    assert '<tr class="kept"><td><code>DATE</code>' not in page
+    assert '<tr class="kept"><td><code>leak_rate_DATE</code>' not in page
 
 
 @pytest.mark.parametrize("level", [2, 3])

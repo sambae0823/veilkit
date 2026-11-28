@@ -160,7 +160,7 @@ TEMPLATES: dict[str, tuple[str, ...]] = {
         "who owns {org}? {a.full} wrote in about a {money} overcharge on card {card}",
         "fyi {g.first} reset the password for {a.email}, the login attempts came from "
         "{ip} and {ip2}",
-        "{g.first}: {a.first} at {org} called from {phone} and wants a callback before 3pm",
+        "{g.first}: {a.first} at {org} called from {phone} and wants a callback before {time}",
         "{g2.handle} can you pair with {g.first} on the {org} migration? {a.first} "
         "expects a cutover plan by {date}",
     ),
@@ -442,6 +442,7 @@ def _render(
     cache: dict[str, list[Piece]] = {}
     generators: dict[str, Callable[[], list[Piece]]] = {
         "date": lambda: [(_date(rng), "DATE")],
+        "time": lambda: [("3pm", "DATE")],  # times are DATE; draws no randomness
         "money": lambda: [(_money(rng), "MONEY")],
         "phone": lambda: [(_phone(rng), "PHONE")],
         "ssn": lambda: [(_ssn(rng), "SSN")],

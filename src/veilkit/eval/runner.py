@@ -30,11 +30,12 @@ Labeled (only when records carry ``entities``)
     ``recall_<TYPE>`` and ``recall`` (all types): share of gold entities
     overlapped by a detected span (higher is better).
     ``leak_rate_<TYPE>``: share of gold values still verbatim in the output.
-    At L1, ``leak_rate_DATE`` is 1.0 by design (L1 keeps dates); the report
-    marks it "kept by design at L1" (``labeled.per_type[T].note`` and
-    ``report["kept_by_design"]``). L1 replaces amounts, so MONEY is measured.
+    No level keeps a type on purpose since v0.2 (L1 shifts dates and replaces
+    amounts), so ``leak_rate_DATE`` and ``leak_rate_MONEY`` are real
+    measurements at every level. A kept type would be marked "kept by design"
+    (``labeled.per_type[T].note`` and ``report["kept_by_design"]``).
     ``leak_rate``: the same over every type the level does not keep on purpose
-    (L1 keeps DATE), and ``leak_rate_structured`` over EMAIL, PHONE,
+    (all of them), and ``leak_rate_structured`` over EMAIL, PHONE,
     SSN, CREDIT_CARD, IP_ADDRESS, URL, API_KEY, HANDLE and NUMBER_ID.
     ``false_positive_spans``: detected spans overlapping no gold entity, and
     ``false_positive_rate``: that count divided by the detected spans in
@@ -64,7 +65,7 @@ from veilkit.types import STRUCTURED_TYPES
 LEVEL_NAMES = {1: "pseudonymize", 2: "generalize", 3: "mask"}
 
 #: Types a level keeps on purpose (their "leaks" are by design, not failures).
-KEPT_BY_LEVEL: dict[int, tuple[str, ...]] = {1: ("DATE",), 2: (), 3: ()}
+KEPT_BY_LEVEL: dict[int, tuple[str, ...]] = {1: (), 2: (), 3: ()}
 
 
 def kept_note(level: int) -> str:
@@ -72,12 +73,9 @@ def kept_note(level: int) -> str:
     return f"kept by design at L{level}"
 
 
-#: Why a kept type's leak rate is expected, per level that keeps something.
-KEPT_EXPLANATION = {
-    1: "L1 keeps dates on purpose, so their leak rate is expected to be 1.0 "
-    "and is not a failure. They are excluded from leak_rate. Use L2 to generalize them "
-    "or L3 to mask them.",
-}
+#: Why a kept type's leak rate is expected, per level that keeps something
+#: (empty since v0.2: L1 shifts dates and replaces amounts).
+KEPT_EXPLANATION: dict[int, str] = {}
 
 EXAMPLES_WARNING = (
     "This report contains ORIGINAL sensitive text in its before/after examples "

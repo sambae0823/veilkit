@@ -13,19 +13,13 @@ import re
 from collections.abc import Iterator
 
 from veilkit.detectors._words import NON_PERSON_HANDLES
+from veilkit.detectors.dates import detect_dates
 from veilkit.detectors.money import detect_money
 from veilkit.luhn import luhn_valid
 from veilkit.types import EntityType, Span
 
 # --- building blocks -------------------------------------------------------
 
-_MONTH_ALT = (
-    r"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|"
-    r"Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)"
-)
-_DAY = r"(?:0?[1-9]|[12]\d|3[01])"
-_MONTH_NUM = r"(?:0?[1-9]|1[0-2])"
-_ORDINAL = r"(?:st|nd|rd|th)?"
 _OCTET = r"(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)"
 
 EMAIL_RE = re.compile(
@@ -67,13 +61,6 @@ _GENERIC_KEY_RE = re.compile(
     r"client[_-]?secret|access[_-]?token|auth[_-]?token|refresh[_-]?token|"
     r"token|secret)[\"']?\s*[:=]\s*[\"']?(?P<value>[A-Za-z0-9_\-./+=]{20,})",
     re.IGNORECASE,
-)
-
-_DATE_RES = (
-    re.compile(r"(?<![\d-])\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?![\d])"),
-    re.compile(rf"(?<![\d/]){_MONTH_NUM}/{_DAY}/(?:\d{{4}}|\d{{2}})(?![\d/])"),
-    re.compile(rf"\b{_MONTH_ALT}\.?\s+{_DAY}{_ORDINAL},?\s+\d{{4}}(?!\d)"),
-    re.compile(rf"(?<!\d){_DAY}{_ORDINAL}\s+{_MONTH_ALT}\.?,?\s+\d{{4}}(?!\d)"),
 )
 
 NUMBER_ID_RE = re.compile(r"(?<![\d.,])\d{6,}(?!\d|[.,]\d)")
@@ -152,9 +139,8 @@ def _api_keys(text: str) -> Iterator[Span]:
 
 
 def _dates(text: str) -> Iterator[Span]:
-    for regex in _DATE_RES:
-        for m in regex.finditer(text):
-            yield _span(text, m.start(), m.end(), EntityType.DATE)
+    # Dates and times live in detectors/dates.py (formats and guards documented there).
+    yield from detect_dates(text)
 
 
 def _money(text: str) -> Iterator[Span]:

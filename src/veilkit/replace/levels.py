@@ -1,7 +1,8 @@
 """Privacy levels L1-L3 (owner: core).
 
 * L1 pseudonymize: direct identifiers -> consistent fakes; amounts -> consistent
-  jittered fakes in the same format; dates kept.
+  jittered fakes in the same format; dates shifted by one per-salt offset
+  (``replace/dates.py``).
 * L2 generalize: L1 + dates -> "Month YYYY", money -> ranges ("$10k–$100k"),
   long numeric IDs masked.
 * L3 mask: every detected entity -> typed numbered placeholder (``[EMAIL_1]``).
@@ -18,7 +19,7 @@ from veilkit.types import EntityType, Span
 LEVELS: dict[int, str] = {1: "pseudonymize", 2: "generalize", 3: "mask"}
 
 #: Types kept verbatim at L1 (they are not direct identifiers).
-KEPT_AT_L1: frozenset[EntityType] = frozenset({EntityType.DATE})
+KEPT_AT_L1: frozenset[EntityType] = frozenset()
 
 
 def _l2(span: Span, mapper: Mapper) -> str | None:

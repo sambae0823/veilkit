@@ -7,6 +7,7 @@ import re
 
 from veilkit.detectors._words import MONTHS
 from veilkit.detectors.money import parse_money
+from veilkit.replace.dates import generalize_date as generalize_any_date
 
 _MONTH_INDEX: dict[str, int] = {}
 for _i, _name in enumerate(MONTHS, start=1):
@@ -40,7 +41,8 @@ def generalize_date(value: str) -> str | None:
     elif m := _DMY_RE.fullmatch(value):
         month, year = _MONTH_INDEX.get(m.group(2).lower()), int(m.group(3))
     if not month or not 1 <= month <= 12 or year is None:
-        return None
+        # The v0.2 formats (no year, dotted, D/M/Y, weekday, quarters, times).
+        return generalize_any_date(value)
     return f"{MONTHS[month - 1]} {year}"
 
 
