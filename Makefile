@@ -3,8 +3,9 @@ DEMO_OUT ?= demo_out
 # Fixed salt so the gate runs are reproducible (the same salt `veilkit demo` uses).
 GATE_SALT = veilkit-demo
 
-# Quality gates from docs/ACCEPTANCE.md, as --fail-if expressions on
-# report.json["summary"] keys. A check FAILS the build when its comparison holds.
+# Quality gates from docs/ACCEPTANCE.md (v0.1 plus "Quality gates (v0.2)"), as
+# --fail-if expressions on report.json["summary"] keys. A check FAILS the build
+# when its comparison holds. ORG_STANDALONE canary survival is reported, not gated.
 # tests/test_verify_gates.py keeps this list in step with ACCEPTANCE.md.
 L1_GATES = \
 	--fail-if 'leak_rate_EMAIL>0' \
@@ -25,7 +26,10 @@ L1_GATES = \
 	--fail-if 'leak_rate_PERSON>0.10' \
 	--fail-if 'canary_survival_PERSON_COMMON>0.10' \
 	--fail-if 'consistency<1' \
-	--fail-if 'false_positive_rate>0.05'
+	--fail-if 'false_positive_rate>0.05' \
+	--fail-if 'leak_rate_DATE>0' \
+	--fail-if 'leak_rate_MONEY>0' \
+	--fail-if 'leak_rate_ORG>0.10'
 
 L3_GATES = \
 	--fail-if 'leak_rate_EMAIL>0' \
@@ -37,7 +41,8 @@ L3_GATES = \
 	--fail-if 'leak_rate_API_KEY>0' \
 	--fail-if 'leak_rate_HANDLE>0' \
 	--fail-if 'leak_rate_NUMBER_ID>0' \
-	--fail-if 'leak_rate_structured>0'
+	--fail-if 'leak_rate_structured>0' \
+	--fail-if 'leak_rate_ORG>0.10'
 
 .PHONY: install lint test demo build verify
 

@@ -25,6 +25,9 @@ def test_readme_has_required_sections():
     assert "measured on the synthetic demo corpus" in readme
     assert "0 false positives is a property of the templated demo corpus" in readme
     assert "Real text will differ" in readme
+    assert "Organization detection is cue-dependent" in readme  # v0.2
+    assert "--gazetteer" in readme.split("## Limitations", 1)[1]
+    assert "kept by design" not in readme.lower()  # v0.2: L1 replaces dates and money
     assert "illustrative" not in readme.lower()  # real numbers, not a mock-up
     for item in ("Presidio", "rare names", "differential privacy", "GDPR", "HIPAA"):
         assert item.lower() in readme.lower()

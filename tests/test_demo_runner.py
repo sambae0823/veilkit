@@ -117,17 +117,24 @@ def test_chart_shows_the_intended_metrics_on_the_real_demo_reports():
 
 
 def test_index_marks_kept_by_design_values():
+    # No level keeps a type since v0.2; the marker still works if one ever does.
     reports = {
-        1: {
-            "summary": {"leak_rate_DATE": 1.0, "leak_rate_EMAIL": 0.0},
-            "kept_by_design": {"summary_keys": ["leak_rate_DATE"]},
+        2: {
+            "summary": {"leak_rate_CUSTOM": 1.0, "leak_rate_EMAIL": 0.0},
+            "kept_by_design": {"summary_keys": ["leak_rate_CUSTOM"]},
         },
-        3: {"summary": {"leak_rate_DATE": 0.0, "leak_rate_EMAIL": 0.0}, "kept_by_design": None},
+        3: {"summary": {"leak_rate_CUSTOM": 0.0, "leak_rate_EMAIL": 0.0}, "kept_by_design": None},
     }
     page = demo_runner.render_index(reports, generate_corpus(n=5))
     assert '<td class="num">1.000*</td>' in page
     assert '<td class="num">0.000*</td>' not in page
-    assert "kept by design at L1" in page
+    assert "kept by design at L2" in page
+
+
+def test_index_marks_nothing_kept_for_real_reports():
+    reports = {lv: {"summary": {"leak_rate_DATE": 0.0}, "kept_by_design": None} for lv in (1, 3)}
+    page = demo_runner.render_index(reports, generate_corpus(n=5))
+    assert "kept by design" not in page
 
 
 def test_chart_metric_selection_falls_back_to_unit_metrics():

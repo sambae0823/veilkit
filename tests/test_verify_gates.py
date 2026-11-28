@@ -2,7 +2,7 @@
 
 The gate list lives in the Makefile (``L1_GATES``, ``L3_GATES``) as
 ``--fail-if`` expressions. These tests check that the list covers every
-"Quality gates" threshold, that every metric is a real ``report.json`` summary
+"Quality gates" threshold (v0.1 and v0.2), that every metric is a real ``report.json`` summary
 key, and that the demo corpus passes while a tightened threshold would not.
 """
 
@@ -33,10 +33,15 @@ EXPECTED_L1 = {
     "canary_survival_PERSON_COMMON>0.10",
     "consistency<1",
     "false_positive_rate>0.05",
+    # v0.2: L1 replaces dates and money, and standalone orgs must not leak
+    "leak_rate_DATE>0",
+    "leak_rate_MONEY>0",
+    "leak_rate_ORG>0.10",
 }
 EXPECTED_L3 = {
     *(f"leak_rate_{t}>0" for t in sorted(str(t) for t in STRUCTURED_TYPES)),
     "leak_rate_structured>0",
+    "leak_rate_ORG>0.10",  # v0.2
 }
 
 
@@ -106,3 +111,16 @@ def test_a_tightened_gate_fails(demo_summaries):
     summary = demo_summaries[1]
     assert summary["leak_rate_PERSON"] > 0  # rare names leak on purpose in the demo corpus
     assert check_fail_if(summary, ["leak_rate_PERSON>0"]) != []
+
+
+def test_org_standalone_canary_is_reported_but_not_gated(demo_summaries):
+    for level, name in ((1, "L1_GATES"), (3, "L3_GATES")):
+        assert "canary_survival_ORG_STANDALONE" in demo_summaries[level]
+        assert not any("ORG_STANDALONE" in e for e in _gates(name))
+
+
+@pytest.mark.parametrize(
+    "stricter", ["leak_rate_ORG>=0", "canary_survival_ORG_STANDALONE>=0", "leak_rate_DATE>=0"]
+)
+def test_a_stricter_v02_threshold_fails(demo_summaries, stricter):
+    assert check_fail_if(demo_summaries[1], [stricter]) != []

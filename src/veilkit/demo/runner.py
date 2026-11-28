@@ -254,7 +254,7 @@ def render_index(reports: Mapping[int, Mapping], corpus: Sequence[Mapping]) -> s
     kept_footnote = (
         '<p class="muted">* kept by design at '
         + ", ".join(f"L{lv}" for lv in kept_levels)
-        + " (L1 keeps dates), so a leak rate of 1.0 there is expected and "
+        + ", so a leak rate of 1.0 there is expected and "
         "not a failure.</p>"
         if kept_levels
         else ""
