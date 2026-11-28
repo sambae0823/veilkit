@@ -10,10 +10,12 @@ from __future__ import annotations
 import re
 from typing import ClassVar
 
-from veilkit.eval.canaries import COMMON_FIRST_NAMES
+from veilkit.eval.canaries import _ORG_HEADS, _ORG_TAILS, COMMON_FIRST_NAMES
 from veilkit.types import EntityType, Span
 
 _NAMES = "|".join(sorted({*COMMON_FIRST_NAMES, "Dana"}, key=len, reverse=True))
+# The ORG_STANDALONE canary's invented names, plus "<Org> wants the renewal".
+_ORGS = rf"(?:{'|'.join(_ORG_HEADS)})(?:{'|'.join(_ORG_TAILS)})"
 
 PATTERNS: tuple[tuple[EntityType, re.Pattern[str]], ...] = (
     (EntityType.URL, re.compile(r"https?://[\w./-]+[\w/]")),
@@ -24,7 +26,7 @@ PATTERNS: tuple[tuple[EntityType, re.Pattern[str]], ...] = (
     (EntityType.IP_ADDRESS, re.compile(r"\b(?:192\.0\.2|198\.51\.100|203\.0\.113)\.\d{1,3}\b")),
     (EntityType.API_KEY, re.compile(r"\b(?:sk_live_|sk-|ghp_)[A-Za-z0-9]{20,}")),
     (EntityType.PERSON, re.compile(rf"\b(?:{_NAMES})(?: [A-Z][a-z]+)?\b")),
-    (EntityType.ORG, re.compile(r"\b[A-Z][a-z]+(?= wants the renewal)")),
+    (EntityType.ORG, re.compile(rf"\b{_ORGS}\b|\b[A-Z][a-z]+(?= wants the renewal)")),
 )
 
 

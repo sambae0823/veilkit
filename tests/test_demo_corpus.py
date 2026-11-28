@@ -6,6 +6,7 @@ from collections import Counter
 import pytest
 
 from veilkit.demo.corpus import (
+    BARE_ONLY_ORGS,
     CUSTOMER_ORGS,
     DEFAULT_SEED,
     KINDS,
@@ -85,7 +86,7 @@ def test_offsets_are_exact_sorted_and_non_overlapping(corpus):
 
 def test_offsets_match_inserted_values(corpus):
     people_first = set(COMMON_FIRST_NAMES) | set(RARE_FIRST_NAMES)
-    orgs = set(CUSTOMER_ORGS) | {VENDOR} | set(STANDALONE_ORGS)
+    orgs = set(CUSTOMER_ORGS) | {VENDOR} | set(STANDALONE_ORGS) | set(BARE_ONLY_ORGS)
     for r in corpus:
         for e in r["entities"]:
             value = r["text"][e["start"] : e["end"]]

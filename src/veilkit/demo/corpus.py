@@ -19,12 +19,18 @@ mentions (roughly 5-10%) use deliberately rare first names that no dictionary
 contains and that never appear as a handle or email, so the benchmark shows
 real failures.
 
-About one record in ten mentions an organization standalone, with no email
-domain: invented orgs from :data:`STANDALONE_ORGS` (which never appear in an
-email or URL) in legal-suffix form ("Orvantis Inc.") and in cue contexts
-("Belqora wants the renewal", "customer Tessivane"), plus some bare mentions
-that only corpus learning can catch ("the Marquell deal"). Customer orgs also
-appear standalone ("Globex wants ...") as well as through their email domain.
+About one record in ten mentions organizations standalone, with no email
+domain, in varied everyday phrasing: legal-suffix forms ("Orvantis Inc."),
+org-hint contexts ("Belqora wants the renewal", "vendor Tessivane"), and, in
+about half of these records, bare names with no hint at all: after verbs and
+prepositions, sentence-final and in lists ("we lost the deal to Tessivane",
+"we switched from Marquell to Draxolin after Brivaro complained", "Renewals
+for Korralis, Vantegra and Pemberlux"). The orgs are invented
+(:data:`STANDALONE_ORGS`, :data:`BARE_ONLY_ORGS`) and never appear in an email
+or URL. :data:`STANDALONE_ORGS` also appear with their legal suffix or a hint
+elsewhere, as real orgs do; :data:`BARE_ONLY_ORGS` only ever appear in the
+hint-less templates. Customer orgs also appear standalone ("Globex wants
+...") as well as through their email domain.
 """
 
 from __future__ import annotations
@@ -60,12 +66,25 @@ STANDALONE_ORGS: dict[str, str] = {
     "Pemberlux": "S.A.",
 }
 
+#: Invented organizations that only ever appear as a bare name (no legal
+#: suffix, no email or URL), mostly in positions with no org cue.
+BARE_ONLY_ORGS: tuple[str, ...] = (
+    "Brivaro",
+    "Korralis",
+    "Vantegra",
+    "Ostrelle",
+    "Quandrix",
+    "Tavimor",
+)
+
 #: Every 10th record (offset 4) is a standalone-org record: 30 of 300.
 _ORG_RECORD_EVERY = 10
 _ORG_RECORD_OFFSET = 4
-#: Share of standalone-org records whose org is a customer org (which is also
-#: seen through its email domain elsewhere) instead of a standalone-only org.
+#: Share of standalone-org mentions that are a customer org (which is also
+#: seen through its email domain elsewhere) instead of an invented org.
 _P_CUSTOMER_SORG = 0.3
+#: Share of standalone-org records drawn from :data:`CUELESS_ORG_TEMPLATES`.
+_P_CUELESS = 0.5
 
 KINDS: tuple[str, ...] = ("ticket", "slack", "email")
 _KIND_WEIGHTS = (0.4, 0.35, 0.25)
@@ -187,10 +206,13 @@ TEMPLATES: dict[str, tuple[str, ...]] = {
     ),
 }
 
-#: Records that mention an organization standalone. ``{sorg}`` is the bare org
-#: name and ``{sorgfull}`` the name with its legal suffix; ``{org}`` is the
-#: record's customer org as above.
-STANDALONE_ORG_TEMPLATES: dict[str, tuple[str, ...]] = {
+#: Records that mention organizations standalone. ``{sorg}`` is a bare org
+#: name and ``{sorgfull}`` the same org with its legal suffix; ``{sorg2}`` and
+#: ``{sorg3}`` are other orgs. ``{org}`` is the record's customer org as above.
+#: Written as everyday support, chat and email phrasing. These templates give a
+#: hint that a name is an organization: a legal suffix, or a word such as
+#: customer, vendor, pilot, deal, contract or renewal next to it.
+CUED_ORG_TEMPLATES: dict[str, tuple[str, ...]] = {
     "ticket": (
         "Subject: Onboarding {sorgfull}\n\n"
         "{sorgfull} signed on {date}. Customer {sorg} wants SSO before launch and the "
@@ -211,9 +233,42 @@ STANDALONE_ORG_TEMPLATES: dict[str, tuple[str, ...]] = {
         "From: {g.full} <{g.email}>\nTo: {a.email}\nSubject: Partnership\n\n"
         "Hi {a.first},\n\nWe met the team from {sorgfull} last week. They would like an "
         "intro to {org} before {date}.\n\nBest,\n{g.first}",
+    ),
+}
+
+#: Templates where the org is just a bare name in running text, with nothing
+#: next to it that says "organization": after a verb or preposition,
+#: sentence-final, or in a list.
+CUELESS_ORG_TEMPLATES: dict[str, tuple[str, ...]] = {
+    "ticket": (
+        "Subject: Attachments missing after import\n\n"
+        "{a.first} says the import from {sorg} dropped half the attachments. They "
+        "moved everything over on {date}. Assigned to {g.first}",
+        "Subject: Renewals due\n\n"
+        "Renewals for {sorg}, {sorg2} and {sorg3} are due before {date}. {g.full} owns "
+        "the follow-ups.",
+        "Subject: Churn risk\n\n"
+        "{a.full} told {g.first} they are comparing us with {sorg}. The next call is "
+        "on {date}.",
+    ),
+    "slack": (
+        "we switched from {sorg} to {sorg2} after {sorg3} complained about the invoices",
+        "lost the deal to {sorg} today, {g.first} is writing up why",
+        "after {sorg} complained we rolled back the release, {g2.handle} fyi",
+        "does anyone know someone at {sorg}? {a.first} wants an intro",
+        "finance flagged {sorg} for a late payment again",
+        "{g.first} is meeting {sorg} and {sorg2} on {date}",
+    ),
+    "email": (
         "From: {a.full} <{a.email}>\nTo: {g.email}\nSubject: Re: {sorg} migration\n\n"
         "Hi {g.first},\n\nWe moved the {sorg} data over on {date} and the totals "
         "match.\n\nThanks,\n{a.first}",
+        "From: {a.full} <{a.email}>\nTo: {g.email}\nSubject: Quarter update\n\n"
+        "Hi {g.first},\n\nQuick update: {sorg} signed, {sorg2} is still deciding and we "
+        "lost {sorg3} to a cheaper tool. Full numbers by {date}.\n\nThanks,\n{a.first}",
+        "From: {g.full} <{g.email}>\nTo: {a.email}\nSubject: Intro\n\n"
+        "Hi {a.first},\n\nThanks for connecting me with {sorg}. I will send them a "
+        "proposal on {date}.\n\nBest,\n{g.first}",
     ),
 }
 
@@ -437,7 +492,7 @@ def _render(
     rng: random.Random,
     people: dict[str, Person],
     org: str,
-    sorg: tuple[str, str] | None = None,
+    sorgs: list[tuple[str, str]] | None = None,
 ) -> tuple[str, list]:
     cache: dict[str, list[Piece]] = {}
     generators: dict[str, Callable[[], list[Piece]]] = {
@@ -455,10 +510,12 @@ def _render(
         "org": lambda: [(org, "ORG")],
         "VENDOR": lambda: [(VENDOR, "ORG")],
     }
-    if sorg is not None:
-        sorg_name, sorg_suffix = sorg
-        generators["sorg"] = lambda: [(sorg_name, "ORG")]
-        generators["sorgfull"] = lambda: [(f"{sorg_name} {sorg_suffix}", "ORG")]
+    for i, (sorg_name, sorg_suffix) in enumerate(sorgs or [], start=1):
+        n = "" if i == 1 else str(i)
+        generators[f"sorg{n}"] = lambda name=sorg_name: [(name, "ORG")]
+        generators[f"sorgfull{n}"] = lambda name=sorg_name, sfx=sorg_suffix: [
+            (f"{name} {sfx}", "ORG")
+        ]
     person_types = {"full": "PERSON", "first": "PERSON", "handle": "HANDLE", "email": "EMAIL"}
 
     parts: list[str] = []
@@ -482,7 +539,7 @@ def _render(
             emit(getattr(person, attr), person_types[attr])
         else:
             if key not in cache:
-                cache[key] = generators[name]()
+                cache[key] = generators[key if key in generators else name]()
             for text, etype in cache[key]:
                 emit(text, etype)
         last = m.end()
@@ -494,17 +551,34 @@ _CUSTOMER_SUFFIXES = ("Inc.", "Ltd", "LLC", "Corp.")
 
 
 def _standalone_org_record(rng: random.Random, cast: _Cast) -> tuple[str, str, list]:
-    """Render one standalone-org record with its own random stream."""
+    """Render one standalone-org record with its own random stream.
+
+    Each org slot is a customer org with probability :data:`_P_CUSTOMER_SORG`,
+    else an invented one. :data:`BARE_ONLY_ORGS` are only drawn for
+    :data:`CUELESS_ORG_TEMPLATES`, so they never appear next to an org hint.
+    ``{sorg}``, ``{sorg2}`` and ``{sorg3}`` are distinct orgs.
+    """
     kind = rng.choices(KINDS, weights=_KIND_WEIGHTS)[0]
-    template = rng.choice(STANDALONE_ORG_TEMPLATES[kind])
+    cueless = rng.random() < _P_CUELESS
+    templates = CUELESS_ORG_TEMPLATES if cueless else CUED_ORG_TEMPLATES
+    template = rng.choice(templates[kind])
     people, org = _cast_record(rng, cast, template)
-    if rng.random() < _P_CUSTOMER_SORG:
-        name = rng.choice([o for o in CUSTOMER_ORGS if o != org])
-        sorg = (name, rng.choice(_CUSTOMER_SUFFIXES))
-    else:
-        name = rng.choice(sorted(STANDALONE_ORGS))
-        sorg = (name, STANDALONE_ORGS[name])
-    text, entities = _render(template, rng, people, org, sorg)
+    n_orgs = 1 + sum(f"{{sorg{i}}}" in template for i in (2, 3))
+    sorgs: list[tuple[str, str]] = []
+    taken = {org}
+    for _ in range(n_orgs):
+        if rng.random() < _P_CUSTOMER_SORG:
+            name = rng.choice([o for o in CUSTOMER_ORGS if o not in taken])
+            suffix = rng.choice(_CUSTOMER_SUFFIXES)
+        else:
+            pool = sorted(STANDALONE_ORGS)
+            if cueless:
+                pool += BARE_ONLY_ORGS
+            name = rng.choice([o for o in pool if o not in taken])
+            suffix = STANDALONE_ORGS.get(name, "")
+        taken.add(name)
+        sorgs.append((name, suffix))
+    text, entities = _render(template, rng, people, org, sorgs)
     return kind, text, entities
 
 

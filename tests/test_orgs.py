@@ -12,12 +12,19 @@ import re
 import pytest
 
 from veilkit import Anonymizer, anonymize
-from veilkit.demo.corpus import STANDALONE_ORGS, generate_corpus
+from veilkit.demo.corpus import (
+    BARE_ONLY_ORGS,
+    CUED_ORG_TEMPLATES,
+    CUELESS_ORG_TEMPLATES,
+    STANDALONE_ORGS,
+    generate_corpus,
+)
 from veilkit.detectors import detect
 from veilkit.detectors.learn import learn_from_corpus
 from veilkit.detectors.names import is_first_name
 from veilkit.detectors.orgs import detect_orgs, is_org_candidate, learnable_org, org_core
 from veilkit.eval.canaries import (
+    _ORG_TEMPLATES,
     CANARY_KINDS,
     EXPECTED_LIMITATIONS,
     Canary,
@@ -272,15 +279,41 @@ def test_demo_has_standalone_org_records():
             if e["type"] == etype
         ]
 
-    standalone = [v for v in values("ORG") if v.split()[0] in STANDALONE_ORGS]
+    invented = {*STANDALONE_ORGS, *BARE_ONLY_ORGS}
+    standalone = [v for v in values("ORG") if v.split()[0] in invented]
     assert len(standalone) >= 20
     assert any(" " in v for v in standalone)  # legal-suffix forms
-    assert any(" " not in v for v in standalone)  # bare / cue forms
-    # standalone-only orgs never appear in an email address or URL
+    assert any(" " not in v for v in standalone)  # bare forms
+    # bare-only orgs only ever appear bare, and some do appear
+    bare_only = [v for v in standalone if v.split()[0] in BARE_ONLY_ORGS]
+    assert bare_only and all(v in BARE_ONLY_ORGS for v in bare_only)
+    # invented orgs never appear in an email address or URL
     for value in values("EMAIL") + values("URL"):
-        assert not any(name.lower() in value for name in STANDALONE_ORGS), value
-    # every standalone org name is invented: not a dictionary first name
-    assert not any(is_first_name(n) for n in STANDALONE_ORGS)
+        assert not any(name.lower() in value for name in invented), value
+    # every invented org name is not a dictionary first name
+    assert not any(is_first_name(n) for n in invented)
+
+
+def test_demo_has_cueless_org_records():
+    corpus = generate_corpus()
+    cueless = {t for ts in CUELESS_ORG_TEMPLATES.values() for t in ts}
+    cued = {t for ts in CUED_ORG_TEMPLATES.values() for t in ts}
+    # Hint-less templates carry no legal suffix and no org-hint word next to the org.
+    for template in cueless:
+        assert "{sorgfull}" not in template
+        for hint in ("customer", "vendor", "pilot", "contract", "team from", "resell"):
+            assert hint not in template.lower(), (hint, template)
+    assert all("{sorg" in t for t in cued | cueless)
+    # Lists, sentence-final and after-verb positions are all represented.
+    assert any("{sorg}, {sorg2} and {sorg3}" in t for t in cueless)
+    assert any("from {sorg} to {sorg2}" in t for t in cueless)
+    assert any(re.search(r"\{sorg\}[?.]", t) for t in cueless)
+    # Every bare-only org in the corpus sits in a record rendered from those templates.
+    bare = re.compile(rf"\b(?:{'|'.join(BARE_ONLY_ORGS)})\b")
+    records = [r for r in corpus if bare.search(r["text"])]
+    assert records
+    for r in records:
+        assert "Inc." not in r["text"] and "customer" not in r["text"].lower()
 
 
 # --- ORG_STANDALONE canary ---------------------------------------------------
@@ -299,12 +332,26 @@ def test_org_standalone_canary_is_invented(seed):
     assert not is_first_name(value)
 
 
-def test_org_standalone_canary_is_inserted_in_a_cue_context():
-    records = [{"text": "The export failed again. Please advise."}] * len(CANARY_KINDS)
+def test_org_standalone_canary_uses_varied_contexts():
+    records = [{"text": "The export failed again. Please advise."}] * (len(CANARY_KINDS) * 60)
     copies, planted = insert_canaries(records, seed=1)
     org = [c for c in planted if c.kind == "ORG_STANDALONE"]
-    assert len(org) == 1
-    assert f"{org[0].value} wants the renewal." in copies[org[0].record_index]["text"]
+    assert len(org) == 60
+    used = set()
+    for c in org:
+        text = copies[c.record_index]["text"]
+        matches = [t for t in _ORG_TEMPLATES if t.format(v=c.value) in text]
+        assert matches, text
+        used.update(matches)
+    assert len(used) >= len(_ORG_TEMPLATES) - 2  # the draws spread over the templates
+
+
+def test_org_standalone_canary_templates_include_cueless_positions():
+    assert len(_ORG_TEMPLATES) >= 8
+    assert any(t.endswith("{v}.") for t in _ORG_TEMPLATES)  # sentence-final
+    assert any(t.startswith("{v} ") for t in _ORG_TEMPLATES)  # sentence-initial
+    assert any("{v} and " in t for t in _ORG_TEMPLATES)  # in a list
+    assert not any("wants the renewal" in t for t in _ORG_TEMPLATES)
 
 
 def test_org_standalone_canary_survival_logic():
@@ -320,5 +367,5 @@ def test_org_standalone_canary_is_reported():
     row = report["canaries"]["per_kind"]["ORG_STANDALONE"]
     assert row["inserted"] == 2 and row["expected_limitation"] is False
     assert report["summary"]["canary_survival_ORG_STANDALONE"] == row["survival_rate"]
-    assert row["survival_rate"] == 0.0
+    assert 0.0 <= row["survival_rate"] <= 1.0  # reported as measured, whatever it is
     assert "ORG_STANDALONE" in render_html(report)

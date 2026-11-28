@@ -4,8 +4,9 @@ One canary kind per type: EMAIL, PHONE, SSN, CREDIT_CARD, IP_ADDRESS, API_KEY,
 URL, PERSON_COMMON (in the detector dictionary), PERSON_RARE (curated, absent
 from the dictionary), CODENAME (unknown, absent from the gazetteer) and
 ORG_STANDALONE (an invented organization name, absent from the gazetteer and
-with no email domain, planted in a standalone cue context such as
-"<Org> wants the renewal.").
+with no email domain, planted in one of several everyday sentences, most of
+them with no org cue at all: "We lost the deal to <Org>.", "Finance flagged
+<Org> for a late payment.", "Renewals for <Org> and two others are due.").
 PERSON_RARE and CODENAME are reported as "expected limitations".
 
 Every canary value is synthetic and drawn from reserved or test ranges:
@@ -100,8 +101,25 @@ _TEMPLATES: dict[str, str] = {
     "PERSON_COMMON": "I already spoke with {v} about this.",
     "PERSON_RARE": "I already spoke with {v} about this.",
     "CODENAME": "This is blocking the {v} launch.",
-    "ORG_STANDALONE": "{v} wants the renewal.",
 }
+
+#: ORG_STANDALONE sentences: everyday support, chat and email phrasing with the
+#: org in varied positions (sentence-initial and -final, after verbs and
+#: prepositions, in lists), most of them with no org cue. One is drawn per canary.
+_ORG_TEMPLATES: tuple[str, ...] = (
+    "We lost the deal to {v}.",
+    "Finance flagged {v} for a late payment.",
+    "Renewals for {v} and two others are due.",
+    "Our main contact at {v} went quiet.",
+    "{v} complained about the outage again.",
+    "Ping me before you call {v}.",
+    "Not sure {v} will sign this year.",
+    "Legal still has the {v} paperwork.",
+    "Escalations from {v} doubled this week.",
+    "Can we offer {v} the same discount?",
+    "I think {v} is going to churn.",
+    "After {v} complained we rolled back the release.",
+)
 
 _BOUNDARY = re.compile(r"[.!?]\s+|\n+")
 _WORD = re.compile(r"\w+")
@@ -210,7 +228,8 @@ def insert_canaries(
                     break
                 value = make_canary(kind, rng)
             used.add(value.lower())
-            text = _insert_sentence(text, _TEMPLATES[kind].format(v=value), rng)
+            template = rng.choice(_ORG_TEMPLATES) if kind == "ORG_STANDALONE" else _TEMPLATES[kind]
+            text = _insert_sentence(text, template.format(v=value), rng)
             planted.append(Canary(kind, value, index))
         rec[field] = text
         out.append(rec)
