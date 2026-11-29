@@ -16,7 +16,11 @@ and safe.
 2. **Say "measured", not "guaranteed".** Never claim a formal
    differential-privacy ε for text, and never claim GDPR or HIPAA compliance,
    in code, docs or reports.
-3. **Local only.** No runtime network calls and no telemetry.
+3. **Local only.** No runtime network calls and no telemetry. The only
+   exception is L4, which calls the configured LLM server on a loopback host
+   (a remote host only with `--allow-remote-llm`), with standard-library HTTP
+   and only ever with L3-masked text. Tests and `make verify` use the fake
+   backend: no model, no network.
 4. **One runtime dependency (`faker`).** Anything else must be an optional
    extra (like `veilkit[presidio]`) that fails with a clear install hint when
    missing.
@@ -32,8 +36,9 @@ $ python -m venv .venv && . .venv/bin/activate
 $ make install      # pip install -e '.[dev]'
 $ make lint         # ruff check .
 $ make test         # pytest
-$ make demo         # veilkit demo --out demo_out, then the L1/L3 --fail-if gates
+$ make demo         # veilkit demo --out demo_out, then the L1/L3 and L4 fake-backend gates
 $ make verify       # lint → test → demo → build; CI runs this on 3.10–3.13
+$ make verify-llm   # opt-in: the real L4 eval with qwen3:8b on a local Ollama (hours)
 ```
 
 `make verify` must pass before a change is merged. The demo step also checks

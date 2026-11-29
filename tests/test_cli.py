@@ -161,7 +161,7 @@ def test_run_requires_output(tmp_path):
     assert exc.value.code == 2
 
 
-@pytest.mark.parametrize("level", ["0", "4", "5"])
+@pytest.mark.parametrize("level", ["0", "5"])
 def test_run_rejects_unimplemented_levels(tmp_path, level):
     with pytest.raises(SystemExit) as exc:
         cli.main(["run", "x.txt", "-o", "y.txt", "--level", level])

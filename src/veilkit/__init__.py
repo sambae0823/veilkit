@@ -2,6 +2,6 @@
 
 from veilkit.anonymizer import Anonymizer, anonymize
 
-__version__ = "0.1.0"
+__version__ = "0.3.0"
 
 __all__ = ["Anonymizer", "__version__", "anonymize"]

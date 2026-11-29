@@ -216,7 +216,155 @@ already call the APIs above and contain no business logic. Exit codes:
 
 Flags:
 - `run INPUT -o OUTPUT [--level] [--field] [--gazetteer] [--salt] [--detector] [--mapping-out]`
+  (v0.3: `--level 4` and the L4 flags, see "M3 integration" below)
 - `eval INPUT [--level] [--field] [--gazetteer] [--salt] [--detector]
   [--canaries-per-record N] [--out DIR] [--fail-if EXPR]... [--show-examples]`
 - `demo [--out DIR]` (default `demo_out`)
 - `--version`
+
+## v0.3 L4 interfaces
+
+The L4 pipeline (`l4/`, ACCEPTANCE v0.3 items 2-4) reuses detection,
+placeholder numbering, re-scan and refill only through the public seams
+below. No L4 code calls a leading-underscore `Anonymizer` member
+(`tests/test_l4_seams.py` checks this). The seams are additive: L1-L3
+behaviour and output are unchanged, and `anonymize_with_spans(text)` is exactly
+`anonymize_at(text, self.level)`.
+
+`anonymizer.py` (new `Anonymizer` methods)
+```python
+PLACEHOLDER_RE: re.Pattern      # an L3 placeholder token: "[PERSON_3]", "[IP_ADDRESS_1]"
+
+class Anonymizer:
+    def anonymize_at(self, text, level) -> tuple[str, list[Span]]
+        # anonymize_with_spans at an explicit level (1-3), sharing this instance's
+        # mapping: [PERSON_1] at level 3 and its level-1 fake come from one state
+    def detect(self, text) -> list[Span]
+        # spans veilkit detects (corpus-learned + per-document terms, as anonymize);
+        # registers nothing; used to re-scan LLM output
+    def replace_spans(self, text, spans, level) -> str
+        # observe each span's value (so no fake equals it), then replace at level;
+        # level-3 placeholders are remembered for refill; overlapping spans skipped
+    def issued_placeholders(self) -> frozenset[str]
+        # placeholder tokens this instance produced at level 3 (no original values)
+    def refill(self, text) -> str
+        # every issued placeholder -> its level-1 fake for the same original; tokens
+        # this instance did not issue are left as they are
+```
+
+`refill` gives the same fake an L1 run gives when the instance produced its
+L1 fakes in L1 order. `l4.pipeline.mask_corpus` ensures this by calling
+`anonymize_at(text, 3)` and then `anonymize_at(text, 1)` for each text in
+corpus order. `mapping()` then reports the L1 fakes, which are what L4 output
+contains.
+
+`l4/types.py` and `llm/base.py` hold the shared M2 contract: `L4Settings`,
+`L4Result`, `FALLBACK_REASONS`, `ChatRequest`, `LLMBackend`, `LLMError`.
+
+`l4/pipeline.py`
+```python
+MODES = ("outline", "paraphrase")
+def rewrite_corpus(texts: list[str], *, anonymizer: Anonymizer, backend: LLMBackend,
+                   settings: L4Settings = L4Settings(),
+                   kinds: list[str | None] | None = None) -> list[L4Result]
+    # fits `anonymizer` on texts, masks the whole corpus at L3, then per record:
+    # outline -> repair -> rewrite -> guards (retry once, seed + 1) -> re-scan -> refill;
+    # any failure -> exactly the L3 text with fallback_reasons. One result per input.
+def mask_corpus(texts, anonymizer) -> list[tuple[str, list[str]]]   # (masked, required)
+def rewrite_record(masked, required, kind, *, anonymizer, backend, settings) -> L4Result
+def run_attempt(masked, required, kind, *, backend, settings, seed) -> Attempt
+def rescan(rewrite, anonymizer) -> tuple[str, int]   # hits outside brackets -> placeholders
+```
+
+Pipeline rules that are not visible in the signatures:
+- `kinds` is record metadata. The model's idea of the kind is never used: the
+  outline schema has no `kind`, and an outline that carries one is
+  `invalid_outline`. Known kinds (`email`, `slack`/`chat`, `ticket`) are
+  named in the rewrite prompt; any other value is sent as "message".
+- Backend errors (`LLMError`) end the record at once (no retry) with
+  `err.reason` (`unreachable` when the reason is not in `FALLBACK_REASONS`).
+  They never propagate.
+- `fallback_reasons` is the union of every attempt's reasons, in
+  `FALLBACK_REASONS` order.
+- `attempts` counts attempts whose first call the backend answered (0 when
+  the server was unreachable). `repaired` is true when repair fired on any
+  attempt.
+- An empty or whitespace-only record falls back with `shape` without calling
+  the model.
+
+`l4/outline.py`: `validate_outline(raw) -> dict | None` (code-side schema
+check: exactly `intent`, `facts` (non-empty list of non-empty strings),
+`tone`, `length` in `short|medium|long`; a surrounding code fence or `<think>`
+block is stripped first), `repair_outline(outline, required) -> (outline,
+repaired)` (appends `"Also mentions: [X], [Y]"`), `clean_output(text)`.
+
+`l4/guards.py`: `check_rewrite(masked, rewrite, required=None, copy_n=6) ->
+GuardReport` with `reasons` (subset of `integrity`, `copy`, `shape`, `refusal`,
+`json_output`, in that order), `integrity_ok`, `missing`, `unexpected` (bracket
+tokens that are not input placeholders), `near_misses`, `longest_copy`,
+`share8` (reported only, never a reason) and `length_ratio`. Helpers:
+`placeholders`, `tokens`, `longest_copy`, `share8`, `near_misses`,
+`looks_like_json`, `REFUSAL_RE`, `LENGTH_RANGE = (0.3, 3.0)`.
+
+`l4/prompts.py`: `OUTLINE_SCHEMA` and the fixed system/user prompts for the
+outline, rewrite and paraphrase calls. The prompts are measured behaviour:
+change them only together with a new measurement.
+
+### M3 integration (CLI, Python API, `make verify-llm`)
+
+`anonymizer.py`: level 4 on the public class. `REWRITE_LEVEL = 4` is not in
+`replace.levels.LEVELS` (L4 is built on levels 1 and 3), so `anonymize_at`
+and `replace_spans` still accept 1-3 only.
+```python
+class Anonymizer:
+    def __init__(self, level=1, salt=None, gazetteer=None, detector="regex",
+                 llm: LLMBackend | None = None, l4_settings: L4Settings | None = None)
+        # level 4 needs llm; llm/l4_settings below level 4 raise ValueError
+    def rewrite(self, text, kind=None) -> L4Result
+        # level 4 only: mask_record + rewrite_record on this (fitted) instance
+    # anonymize()/anonymize_with_spans() at level 4 return rewrite(text).output
+    # and the spans detected in the original text
+def anonymize(text, level=1, salt=None, gazetteer=None, llm=None) -> str
+```
+
+`l4/pipeline.py`: `mask_record(text, anonymizer) -> (masked, required,
+spans)` masks one text on a fitted anonymizer (L3, then its L1 fakes in L1
+order); `mask_corpus` is `fit` plus `mask_record` per text.
+
+`llm/fake.py`: `template_reply(request) -> str`, a model-free stand-in that
+answers the outline call with a valid outline naming each required
+placeholder and the rewrite/paraphrase call with a templated message that
+uses each placeholder once. It passes the guards and invents nothing. The
+CLI uses it for `--llm-api fake` (with `FakeEmbedder`), and `make verify`
+uses that for its L4 gates.
+
+`llm/preflight.py`: `check(url, models, digest=None) -> list[str]` (problems;
+empty when ready) and `main(argv)`, run as `python -m veilkit.llm.preflight`
+by `make verify-llm`. One `/api/tags` call, loopback only; a digest mismatch
+is a stderr warning, not a failure.
+
+`eval/l4_metrics.py`: an `LLMError` from the embedder omits the
+`l4_meaning_similarity_*` and `l4_retrieval_top1` keys and puts the reason in
+`report["l4"]["similarity"]["note"]`, so a failed embedding call cannot lose
+a long run (a gate on those keys then fails as an unknown metric).
+
+`cli.py`, `--level 4` (`run` and `eval`): `--llm` (`qwen3:8b`), `--llm-url`
+(`http://127.0.0.1:11434`), `--llm-api auto|ollama|openai|fake` (`auto`:
+`openai` when the URL path ends in `/v1`), `--llm-timeout` (60),
+`--llm-seed` (7), `--temperature` (0.2), `--l4-mode outline|paraphrase`,
+`--allow-remote-llm`, `--llm-cache DIR` (needs `--salt`; warns); `eval` adds
+`--embed-model` (`nomic-embed-text`, `none` to skip; one probe call up front,
+and a failure skips the metrics with a warning). The chat backend is always
+wrapped in `CachedBackend`. `run` calls `rewrite_corpus` with an
+`Anonymizer(level=4, llm=...)` and record kinds from the `kind` field; `eval`
+calls `run_eval(level=4, llm=..., embedder=..., l4_settings=...)`. Both print
+`l4_fallback_summary(...)` to stderr: records rewritten, records that fell
+back and why, and a server-unreachable line when every fallback was
+`unreachable`. L4 flags are ignored at levels 1-3.
+
+Makefile: `demo` (and so `verify`) adds the `L4_FAKE_GATES` eval and a `cmp`
+of two fake-backend `run --level 4` outputs. `verify-llm` (not part of
+`verify`) runs the preflight, `veilkit demo`, keeps every `LLM_STRIDE`-th
+record and runs `veilkit eval --level 4 --l4-mode outline` with
+`LLM_GATES` (default `L4_LLM_GATES`). `tests/test_verify_llm.py` keeps both
+gate lists in step with ACCEPTANCE v0.3 items 7 and 9.
