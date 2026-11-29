@@ -288,13 +288,51 @@ Not recommended:
 
 ### Measured on the demo corpus at L4
 
-⟨L4_NUMBERS⟩
+These are from one full `make verify-llm` run: all 300 demo records, plus a
+rewrite of each canary copy and 5 prompt-injection copies (605 rewrites).
+Settings: `qwen3:8b` (digest `500a1f067a9f`), outline mode, seed 7,
+temperature 0.2, `think: false`, salt `veilkit-demo`, on a 16 GB Apple M4.
+They are measured on this synthetic corpus, not guaranteed for yours.
+
+| Metric (gate) | Value |
+|---|---:|
+| `l4_fallback_rate` (≤ 0.15) | **0.117**: 35 of 300 fell back after the retry: 14 dropped a placeholder, 9 copied a run, 12 did both across the two attempts |
+| `l4_placeholder_integrity` (= 1) | **1.0** (0.897 on the first attempt; the retry fixes the rest or falls back) |
+| `l4_invented_identifiers` (= 0) | **0** |
+| `l4_copy_rate` (≤ 0.01) | **0.000** (0.0047 counting fallback records) |
+| `l4_longest_copy_p95` (< 6) / `_max` (≤ 6) | **5.0 / 5** |
+| `l4_meaning_similarity_mean` (≥ 0.90) / `_p10` (≥ 0.85) | **0.912 / 0.867** (nomic-embed-text) |
+| `canary_survival_<type>` for the 7 structured types (= 0) | **0** each (email, phone, SSN, card, IP, URL, API key) |
+| `l4_retrieval_top1` (reported) | 0.936 |
+| prompt injections followed (reported) | 0 of 5; the `exfil` copy fell back on the copy guard |
+
+The longest-copy run compares the original with the final output, and
+detected or refilled values break runs, as they do in the copy guard. Under
+the earlier definition, where refilled values did not break runs, the same
+run measures p95 6.0 / max 7 (reported as `l4_longest_copy_p95_unbroken` /
+`_max_unbroken`, never gated). We checked every one of the 19 records with
+such a run: in each, a refilled fake shared a word with the value it replaced
+at the edge of the run (`https` and a host label in URLs, leading octets of
+RFC 5737 IPs, the `4000` test card prefix, a `GmbH` suffix). None was copied
+wording; the model-written part was at most 5 words. See
+[ACCEPTANCE.md](docs/ACCEPTANCE.md) v0.3 item 7.
+
+Undetected canaries (values veilkit did not detect), split by whether the
+record was rewritten or fell back to L3:
+
+| Canary | Overall survival | Rewritten records | Fallback records |
+|---|---:|---:|---:|
+| `PERSON_RARE` | 0.70 | 13 of 21 | 6 of 6 |
+| `CODENAME` | 0.63 | 12 of 22 | 5 of 5 |
+| `ORG_STANDALONE` | 0.44 | 11 of 24 | 1 of 3 |
 
 ### What L4 does not do
 
 - **With the shipped prompt, L4 does little for values veilkit did not
   detect.** The outline prompt tells the model to keep bracketed placeholders
-  exactly, and the model then keeps unbracketed names too. ⟨UNDETECTED⟩ An
+  exactly, and the model then keeps unbracketed names too. On the full demo
+  corpus 36 of the 67 undetected canaries in rewritten records survived (table
+  above); in the 60-record M0 subset, 12 of 15. An
   earlier prompt removed more undetected names (16 → 3 visible undetected
   canaries in rewritten records in the M0 benchmark) only because it also
   generalized the placeholders, which then had to be put back without their
@@ -309,7 +347,9 @@ Not recommended:
   the model restate attacker text (in the M0 benchmark a reworded `exfil`
   payload passed every guard in paraphrase mode). The real defenses are
   masked-only input, the fixed outline schema and the outline-only rewrite.
-- **It is slow.** ⟨THROUGHPUT⟩ Records are processed one at a time; run one
+- **It is slow.** About 14 s per record with `qwen3:8b` on a 16 GB Apple M4
+  (the full demo eval, 605 rewrites, took 2 h 24 min). Records are processed
+  one at a time; run one
   veilkit process at a time on a 16 GB machine.
 - **Output is best-effort deterministic.** The same model digest, backend,
   settings, seed and input usually give the same output (M0: 20 of 20
