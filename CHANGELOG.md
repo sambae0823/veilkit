@@ -36,7 +36,9 @@ version. Not yet published to PyPI.
   an `L4Result`), `anonymize(..., llm=...)` and
   `veilkit.l4.pipeline.rewrite_corpus`. L1–L3 output is unchanged.
 - L4 eval metrics in `report.json` and `report.html`: fallback rate and
-  reasons, copy rate and longest copied run (rewritten and all records),
+  reasons, copy rate and longest copied run (rewritten and all records;
+  detected and refilled values break runs, as in the copy guard, and the
+  earlier definition is reported as `*_unbroken`),
   placeholder integrity (final and first attempt), invented identifiers,
   meaning similarity and retrieval (with an embedding model), canary
   survival split by rewritten and fallback records, and five prompt-injection
